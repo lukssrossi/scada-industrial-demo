@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Production History — SCADA Demo</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.x/css/materialdesignicons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.5.11/dist/vuetify.min.css" rel="stylesheet">
+
+  <style>
+    /* ========================================= */
+    /* GLOBAL STYLES & CONTROLS                  */
+    /* ========================================= */
+    body { margin: 0; background-color: #eef2f6; overflow-x: hidden; transition: background-color 0.3s ease; font-family: system-ui, -apple-system, sans-serif; }
+    
+    .demo-header {
+      background: #1f2a60; color: white; padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      height: 64px; box-sizing: border-box;
+    }
+    .demo-header h2 { margin: 0; font-size: 1.5rem; }
+
+    body.embedded .demo-header {
+      height: 42px; padding: 6px 16px; background: #121a24; border-bottom: 1px solid #253347;
+      justify-content: flex-end;
+    }
+    body.embedded .demo-header h2 { display: none; }
+
+    /* DARK MODE SWITCH (SVG) */
+    .theme-switch {
+      position: relative; width: 58px; height: 32px; background-color: #94a3b8;
+      border-radius: 32px; cursor: pointer; transition: background-color 0.4s ease;
+      display: flex; align-items: center; padding: 0 4px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .theme-switch--dark { background-color: #334155; }
+    .theme-switch-circle {
+      width: 24px; height: 24px; background-color: #ffffff; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1), background-color 0.4s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .theme-switch--dark .theme-switch-circle { transform: translateX(26px); background-color: #0f172a; }
+    .switch-icon { width: 14px; height: 14px; transition: color 0.4s ease; }
+    .switch-icon.sun { color: #f59e0b; }
+    .switch-icon.moon { color: #f8fafc; }
+
+    /* ZOOM CONTROLS */
+    .zoom-controls {
+      position: fixed; right: 6px; top: 50%; transform-origin: right center;
+      display: flex; flex-direction: column; gap: 6px; z-index: 99999;
+    }
+    .zoom-controls button {
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(0, 0, 0, 0.35); color: white; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .zoom-controls button:hover { background: rgba(0, 0, 0, 0.65); }
+
+    /* ========================================= */
+    /* REPORT STYLES                             */
+    /* ========================================= */
+    .production-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 24px !important; }
+
+    .summary-header {
+      background: linear-gradient(135deg, #e6fffa 0%, #f0fff4 100%);
+      border-radius: 16px !important; padding: 20px; margin-bottom: 24px;
+    }
+
+    .stat-card {
+      min-width: 160px; transition: transform 0.3s ease; border-radius: 12px !important;
+      background: #fff; border: 1px solid #edf2f7;
+    }
+    .stat-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+
+    .production-table { background-color: white; border-radius: 12px; overflow: hidden; }
+    .production-table th {
+      background-color: #f0fdf4 !important; color: #0d9488 !important;
+      font-weight: 700 !important; text-transform: uppercase; font-size: 0.75rem;
+    }
+
+    .total-chip { font-size: 1.1rem; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+
+    /* ========================================= */
+    /* DARK MODE OVERRIDES                       */
+    /* ========================================= */
+    .v-theme--dark.v-application { background-color: #121212 !important; }
+    .v-theme--dark .demo-header { background: #111827; border-bottom: 1px solid #2d3748; }
+    body.embedded .v-theme--dark .demo-header { background: #0e151e; border-bottom: 1px solid #253347; }
+    .v-theme--dark .production-card { background-color: #1e1e1e !important; border-color: #334155; }
+    .v-theme--dark .summary-header { background: linear-gradient(135deg, #0d948833, #064e3b33); border: 1px solid #0d948844; }
+    .v-theme--dark .summary-header h2 { color: #5eead4 !important; }
+    
+    .v-theme--dark .stat-card { background-color: #2d3748 !important; border-color: #4a5568; color: #e2e8f0; }
+    .v-theme--dark .stat-card .text-h5 { color: #fff; }
+
+    .v-theme--dark .production-table { background-color: #1a202c !important; }
+    .v-theme--dark .production-table th { background-color: #064e3b !important; color: #5eead4 !important; }
+    .v-theme--dark .production-table td { color: #cbd5e1 !important; border-bottom-color: #2d3748 !important; }
+    
+    /* Dark text inside light chips for readability */
+    .v-theme--dark .v-chip--variant-tonal { color: #fff !important; }
+    .dark-text-chip { color: #1a202c !important; font-weight: bold !important; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <v-app :theme="isDarkMode ? 'dark' : 'light'">
+    
+    <div class="demo-header">
+      <h2>🏭 Production History &amp; Logs</h2>
+      <div style="display: flex; gap: 16px; align-items: center;">
+        <div class="theme-switch" :class="{ 'theme-switch--dark': isDarkMode }" @click="toggleDarkMode" title="Toggle Dark Mode">
+          <div class="theme-switch-circle">
+            <svg v-if="!isDarkMode" class="switch-icon sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg v-else class="switch-icon moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </div>
+        </div>
+        <v-btn color="error" @click="resetCache" size="small" variant="elevated">Reset</v-btn>
+      </div>
+    </div>
+
+    <v-main>
+      <div class="zoom-controls" :style="{ transform: `scale(${1 / zoom})` }">
+        <button @click="zoomIn">+</button>
+        <button @click="zoomOut">−</button>
+      </div>
+
+      <v-container fluid class="pa-6">
+        <v-card class="pa-6 production-card" elevation="4">
+          
+          <v-dialog v-model="dialogVisible" max-width="500px">
+            <v-card class="rounded-xl">
+              <v-card-title class="text-h6 font-weight-bold pa-4">Confirm Deletion?</v-card-title>
+              <v-card-text>
+                Are you sure you want to delete the following record? This action cannot be undone.
+                <v-alert type="warning" variant="tonal" class="mt-4 border-dashed">
+                  {{ mensajeRegistroConfirmacion }}
+                </v-alert>
+              </v-card-text>
+              <v-card-actions class="pa-4">
+                <v-spacer></v-spacer>
+                <v-btn variant="text" color="grey" @click="dialogVisible = false">Cancel</v-btn>
+                <v-btn color="red-darken-1" variant="elevated" @click="confirmarEliminacion">Delete Record</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+
+          <v-snackbar v-model="snackbar" color="teal-darken-3" elevation="24">
+            Record deleted successfully
+            <template v-slot:actions><v-btn variant="text" @click="snackbar = false">Close</v-btn></template>
+          </v-snackbar>
+
+          <v-card-title class="summary-header d-flex align-center justify-center">
+            <v-icon size="40" color="teal-darken-2" class="mr-3">mdi-factory</v-icon>
+            <h2 class="text-h4 font-weight-bold text-teal-darken-2">Production Report</h2>
+            <v-chip color="teal-darken-2" variant="flat" class="ml-4">
+              <v-icon left size="18" class="mr-1">mdi-calendar</v-icon>
+              {{ new Date().toLocaleDateString('en-US') }}
+            </v-chip>
+          </v-card-title>
+
+          <v-card-subtitle class="text-center text-body-1 mb-6">
+            Detailed telemetry view and advanced performance filters
+          </v-card-subtitle>
+
+          <v-divider class="mb-6"></v-divider>
+
+          <v-card-text>
+            <v-row class="mb-4" align="center">
+              <v-col cols="12" md="4">
+                <v-autocomplete v-model="filtroProducto" :items="productosUnicos" 
+                  item-title="NombreProducto" item-value="Codigo" label="Filter Products" 
+                  multiple chips closable-chips variant="outlined" color="teal" density="comfortable" />
+              </v-col>
+              <v-col cols="12" md="4">
+                <v-autocomplete v-model="filtroMaquina" :items="maquinasUnicas" label="Filter Machines" 
+                  multiple chips closable-chips variant="outlined" color="teal" density="comfortable" prepend-inner-icon="mdi-robot-industrial" />
+              </v-col>
+              <v-col cols="12" md="4">
+                <v-row dense>
+                  <v-col cols="6"><v-text-field v-model="filtroFechaInicio" label="From" type="date" variant="outlined" density="comfortable" color="teal" /></v-col>
+                  <v-col cols="6"><v-text-field v-model="filtroFechaFin" label="To" type="date" variant="outlined" density="comfortable" color="teal" /></v-col>
+                </v-row>
+              </v-col>
+            </v-row>
+            <v-row justify="center" class="mb-6">
+              <v-btn color="teal-darken-1" variant="tonal" @click="limpiarFiltros" prepend-icon="mdi-filter-remove">Clear Filters</v-btn>
+            </v-row>
+          </v-card-text>
+
+          <v-card-text class="py-0">
+            <v-row justify="center" class="mb-6">
+              <v-col cols="6" sm="4" md="2" v-for="(card, index) in resumenCards" :key="index">
+                <v-card class="pa-4 text-center stat-card" elevation="2">
+                  <v-icon :color="card.color" size="32">{{ card.icon }}</v-icon>
+                  <div class="text-h5 font-weight-bold mt-2">{{ card.valor }}</div>
+                  <div class="text-caption text-uppercase font-weight-bold" style="opacity: 0.7;">{{ card.label }}</div>
+                </v-card>
+              </v-col>
+            </v-row>
+          </v-card-text>
+
+          <v-data-table :headers="headers" :items="filtrados" hover class="production-table border"
+            :items-per-page="itemsPerPage" v-model:page="paginaActual">
+            
+            <template v-slot:item.Cantidad="{ item }">
+              <v-chip color="teal-lighten-4" class="dark-text-chip" variant="flat">{{ item.Cantidad }}</v-chip>
+            </template>
+
+            <template v-slot:item.Minutos="{ item }">
+              <v-chip color="blue-grey-lighten-4" class="dark-text-chip" variant="flat">{{ item.Minutos }} min</v-chip>
+            </template>
+
+            <template v-slot:item.Fecha="{ item }">
+              <div class="d-flex flex-column">
+                <span class="text-caption font-weight-bold text-teal">{{ formatDate(item.Fecha) }}</span>
+                <span class="text-disabled" style="font-size: 0.7rem;">{{ item.Fecha }}</span>
+              </div>
+            </template>
+            
+            <template v-slot:item.actions="{ item }">
+              <v-btn icon size="small" variant="text" @click="confirmarDialogo(item)">
+                <v-icon color="red-darken-2">mdi-close-circle-outline</v-icon>
+              </v-btn>
+            </template>
+
+            <template v-slot:bottom>
+              <div class="pa-4 text-center" v-if="filtrados.length > 0">
+                <v-chip color="teal-darken-2" variant="flat" size="large" class="total-chip">
+                  <v-icon left class="mr-2">mdi-chart-box-outline</v-icon>
+                  <strong>{{ totalFiltrado.toLocaleString('en-US') }} total units across {{ totalMinutos.toLocaleString('en-US') }} minutes</strong>
+                </v-chip>
+              </div>
+              <v-data-table-footer class="border-t"></v-data-table-footer>
+            </template>
+          </v-data-table>
+
+        </v-card>
+      </v-container>
+    </v-main>
+  </v-app>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vuetify@3.5.11/dist/vuetify.min.js"></script>
+
+<script>
+  if (window.self !== window.top) document.body.classList.add('embedded');
+
+  const { createApp } = Vue;
+  const { createVuetify } = Vuetify;
+
+  createApp({
+    data() {
+      return {
+        zoom: 1,
+        isDarkMode: false,
+        items: [],
+        productosUnicos: [],
+        maquinasUnicas: [],
+        dialogVisible: false,
+        registroAEliminar: null,
+        mensajeRegistroConfirmacion: '',
+        filtroProducto: [],
+        filtroMaquina: [],
+        filtroFechaInicio: null,
+        filtroFechaFin: null,
+        itemsPerPage: 10,
+        paginaActual: 1,
+        snackbar: false,
+        headers: [
+          { title: 'Product', key: 'NombreProducto', sortable: true, width: '30%' },
+          { title: 'Machine', key: 'Maquina', sortable: true, width: '15%' },
+          { title: 'Production', key: 'Cantidad', sortable: true, align: 'center', width: '12%' },
+          { title: 'Time', key: 'Minutos', sortable: true, align: 'center', width: '12%' },
+          { title: 'Timestamp', key: 'Fecha', sortable: true, align: 'left', width: '25%' },
+          { title: '', key: 'actions', sortable: false, width: '6%' }
+        ]
+      }
+    },
+    computed: {
+      filtrados() {
+        const fIni = this.filtroFechaInicio ? new Date(this.filtroFechaInicio + "T00:00:00") : null;
+        const fFin = this.filtroFechaFin ? new Date(this.filtroFechaFin + "T23:59:59") : null;
+
+        return this.items.filter(it => {
+          const cod = String(it.productCode || '').trim();
+          if (this.filtroProducto.length && !this.filtroProducto.includes(cod)) return false;
+          if (this.filtroMaquina.length && !this.filtroMaquina.includes(it.Maquina)) return false;
+          
+          const d = new Date(it.Fecha);
+          if (fIni && d < fIni) return false;
+          if (fFin && d > fFin) return false;
+          return true;
+        });
+      },
+      totalFiltrado() { return this.filtrados.reduce((s, r) => s + (Number(r.Cantidad) || 0), 0); },
+      totalMinutos() { return this.filtrados.reduce((s, r) => s + (Number(r.Minutos) || 0), 0); },
+      promedioPpm() { return this.totalMinutos > 0 ? (this.totalFiltrado / this.totalMinutos).toFixed(2) : '0.00'; },
+      diasDistintos() { return new Set(this.filtrados.map(f => f.Fecha.split('T')[0])).size; },
+      resumenCards() {
+        return [
+          { label: 'Units', valor: this.totalFiltrado.toLocaleString('en-US'), icon: 'mdi-counter', color: 'teal' },
+          { label: 'Minutes', valor: this.totalMinutos.toLocaleString('en-US'), icon: 'mdi-clock-outline', color: 'blue-grey' },
+          { label: 'Machines', valor: new Set(this.filtrados.map(i => i.Maquina)).size, icon: 'mdi-robot-industrial', color: 'indigo' },
+          { label: 'Pcs/Min', valor: this.promedioPpm, icon: 'mdi-chart-line', color: 'amber-darken-2' },
+          { label: 'Records', valor: this.filtrados.length, icon: 'mdi-database', color: 'green' },
+          { label: 'Days', valor: this.diasDistintos, icon: 'mdi-calendar-range', color: 'purple' }
+        ];
+      }
+    },
+    methods: {
+      generarRandom() {
+        const prods = [
+          {c: "1001", n: "KraussMaffei Molder - ABS Base"},
+          {c: "1002", n: "Bausano Extruder - PVC Profile"},
+          {c: "1003", n: "Mazak CNC Lathe - Inox Shaft"},
+          {c: "1004", n: "Amada Press Brake - Galv. Bracket"},
+          {c: "1005", n: "Bobst Die Cutter - IP65 Box"}
+        ];
+        const maqs = ["Line A-01", "Line B-04", "CNC Sector-1", "Floor 2", "Robotic Welder"];
+        const data = [];
+        for(let i=0; i<60; i++){
+          const p = prods[Math.floor(Math.random()*prods.length)];
+          const f = new Date();
+          f.setDate(f.getDate() - Math.floor(Math.random()*20));
+          data.push({
+            productCode: p.c,
+            NombreProducto: p.n,
+            Maquina: maqs[Math.floor(Math.random()*maqs.length)],
+            Cantidad: Math.floor(Math.random()*1500) + 200,
+            Minutos: Math.floor(Math.random()*400) + 60,
+            Fecha: f.toISOString()
+          });
+        }
+        this.items = data;
+        this.extraerUnicos();
+      },
+      extraerUnicos() {
+        const prodMap = {};
+        const maqs = new Set();
+        this.items.forEach(it => {
+          prodMap[it.productCode] = it.NombreProducto;
+          maqs.add(it.Maquina);
+        });
+        this.productosUnicos = Object.keys(prodMap).map(k => ({Codigo: k, NombreProducto: prodMap[k]}));
+        this.maquinasUnicas = Array.from(maqs);
+      },
+      formatDate(iso) {
+        if(!iso) return '—';
+        return new Date(iso).toLocaleDateString('en-US', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+      },
+      confirmarDialogo(item) {
+        this.registroAEliminar = item;
+        this.mensajeRegistroConfirmacion = `${item.NombreProducto} | ${item.Maquina} | Qty: ${item.Cantidad}`;
+        this.dialogVisible = true;
+      },
+      confirmarEliminacion() {
+        this.items = this.items.filter(it => it !== this.registroAEliminar);
+        this.dialogVisible = false;
+        this.snackbar = true;
+      },
+      limpiarFiltros() {
+        this.filtroProducto = []; this.filtroMaquina = [];
+        this.filtroFechaInicio = null; this.filtroFechaFin = null;
+      },
+      toggleDarkMode() {
+        this.isDarkMode = !this.isDarkMode;
+        localStorage.setItem('rep_dark', this.isDarkMode);
+        document.body.style.backgroundColor = this.isDarkMode ? '#121212' : '#eef2f6';
+      },
+      applyZoom() { document.body.style.zoom = this.zoom; localStorage.setItem('rep_zoom', this.zoom); },
+      zoomIn() { this.zoom = Math.min(this.zoom + 0.1, 2); this.applyZoom(); },
+      zoomOut() { this.zoom = Math.max(this.zoom - 0.1, 0.5); this.applyZoom(); },
+      resetCache() {
+        localStorage.removeItem('rep_dark');
+        localStorage.removeItem('rep_zoom');
+        window.location.reload();
+      }
+    },
+    mounted() {
+      const d = localStorage.getItem('rep_dark'); if(d) this.isDarkMode = d === 'true';
+      const z = localStorage.getItem('rep_zoom'); if(z) this.zoom = parseFloat(z);
+      document.body.style.backgroundColor = this.isDarkMode ? '#121212' : '#eef2f6';
+      this.applyZoom();
+      this.generarRandom();
+    }
+  }).use(createVuetify()).mount('#app');
+</script>
+
+</body>
+</html>

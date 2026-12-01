@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Production Planning &amp; Analytics</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.x/css/materialdesignicons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.5.11/dist/vuetify.min.css" rel="stylesheet">
+
+  <style>
+    /* ========================================= */
+    /* GLOBAL STYLES & CONTROLS                  */
+    /* ========================================= */
+    body { margin: 0; background-color: #eef2f6; overflow-x: hidden; transition: background-color 0.3s ease; font-family: system-ui, -apple-system, sans-serif; }
+    
+    .demo-header {
+      background: #1f2a60; color: white; padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      height: 64px; box-sizing: border-box;
+    }
+    .demo-header h2 { margin: 0; font-size: 1.5rem; }
+
+    body.embedded .demo-header {
+      height: 42px; padding: 6px 16px; background: #121a24; border-bottom: 1px solid #253347;
+      justify-content: flex-end;
+    }
+    body.embedded .demo-header h2 { display: none; }
+
+    /* DARK MODE SWITCH */
+    .theme-switch {
+      position: relative; width: 58px; height: 32px; background-color: #94a3b8;
+      border-radius: 32px; cursor: pointer; transition: background-color 0.4s ease;
+      display: flex; align-items: center; padding: 0 4px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .theme-switch--dark { background-color: #334155; }
+    .theme-switch-circle {
+      width: 24px; height: 24px; background-color: #ffffff; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1), background-color 0.4s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .theme-switch--dark .theme-switch-circle { transform: translateX(26px); background-color: #0f172a; }
+    .switch-icon { width: 14px; height: 14px; transition: color 0.4s ease; }
+    .switch-icon.sun { color: #f59e0b; }
+    .switch-icon.moon { color: #f8fafc; }
+
+    /* ZOOM CONTROLS */
+    .zoom-controls {
+      position: fixed; right: 6px; top: 50%; transform-origin: right center;
+      display: flex; flex-direction: column; gap: 6px; z-index: 99999;
+    }
+    .zoom-controls button {
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(0, 0, 0, 0.35); color: white; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .zoom-controls button:hover { background: rgba(0, 0, 0, 0.65); }
+
+    /* ========================================= */
+    /* CARD & COMPONENT STYLES                   */
+    /* ========================================= */
+    .header-code { text-align: right; line-height: 1.2; font-size: 0.9rem; }
+    .custom-card { border-radius: 16px; transition: transform 0.3s ease, box-shadow 0.3s ease; background: #fff; }
+    .custom-card:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12) !important; }
+
+    .summary-header {
+      font-size: 1.5rem; font-weight: 700; color: #2E7D32; margin-bottom: 16px;
+      border-bottom: 2px solid #E0E0E0; background: linear-gradient(to right, #E8F5E9, #FFFFFF);
+      padding: 12px; border-radius: 12px;
+    }
+
+    .days-card {
+      background: linear-gradient(135deg, #E8F5E9, #C8E6C9); border-left: 4px solid #4CAF50;
+      position: relative; overflow: hidden;
+    }
+    .days-card::after {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(to right, #4CAF50, #81C784);
+    }
+    .days-title, .days-value { font-size: 2rem; font-weight: 700; color: #2E7D32; }
+    .days-title { font-size: 1.2rem; }
+
+    .production-card { position: relative; overflow: hidden; border-radius: 12px; background: #fff; border-left: 4px solid #4CAF50; }
+    .production-type { font-size: 1.1rem; font-weight: bold; color: #424242; }
+    .progress-bar { border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+
+    .list-item-align { display: flex; align-items: center; min-height: 36px; }
+    .list-label { color: #616161; flex: 1; font-size: 0.9rem; }
+    .list-value { color: #212121; font-weight: bold; text-align: right; flex: 1; font-size: 0.95rem; }
+
+    /* CALENDAR */
+    .calendar-container { background-color: #f5f5f5; border-radius: 12px; padding: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05); }
+    .calendar-header { text-align: center; margin-bottom: 16px; font-size: 1.3rem; font-weight: 600; color: #2E7D32; padding-bottom: 8px; border-bottom: 2px solid #E0E0E0; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .weekday { text-align: center; font-weight: 600; padding: 10px 0; font-size: 0.85rem; color: #616161; text-transform: uppercase; }
+    .calendar-day {
+      text-align: center; padding: 10px 0; border-radius: 8px; cursor: pointer; transition: all 0.2s ease;
+      font-weight: 500; height: 38px; display: flex; align-items: center; justify-content: center; background-color: #fccb86;
+    }
+    .calendar-day.workday { background-color: #b8e9bc; color: #2E7D32; }
+    .calendar-day.non-workday { background-color: #e0e0e0; color: #9E9E9E; cursor: default; }
+    .calendar-day.current-day { background: linear-gradient(135deg, #4CAF50, #2E7D32); color: white; font-weight: bold; transform: scale(1.05); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); }
+    .calendar-day.workday:not(.current-day):hover { background-color: #C8E6C9; transform: translateY(-2px); }
+    .calendar-day.holiday { background-color: #ffcdd2; color: #C62828; }
+    .calendar-day.no-data { background-color: #EEEEEE !important; color: #9E9E9E !important; cursor: not-allowed !important; }
+
+    /* GROUP TABLES */
+    .production-title { font-size: 1.2rem; font-weight: 600; color: #2E7D32; padding: 12px 16px; background: linear-gradient(135deg, #E8F5E9, #C8E6C9); border-radius: 12px 12px 0 0; }
+    .grupo-bloque { margin-bottom: 16px; border-radius: 8px; overflow: hidden; background-color: #FFFFFF; border: 1px solid #eee; }
+    .grupo-header { padding: 12px 16px; background-color: #F1F8E9; border-bottom: 1px solid #E0E0E0; cursor: pointer; transition: background-color 0.2s; }
+    .grupo-header:hover { background-color: #DCEDC8; }
+    .grupo-resumen { text-align: right; font-size: 0.85rem; color: #205c23 !important; }
+    .grupo-titulo { font-size: 1rem; font-weight: 600; color: #205c23; }
+    
+    .detail-table { width: 100%; background-color: #e8f5e9; }
+    .detail-table thead th { background-color: #c8e6c9 !important; color: #2e7d32 !important; font-weight: bold !important; }
+    .detail-table tbody tr:nth-child(even) { background-color: #f8fff9 !important; }
+    .detail-table tbody tr:hover { background-color: #e0f2f1 !important; }
+
+    /* ========================================= */
+    /* DARK MODE OVERRIDES                       */
+    /* ========================================= */
+    .v-theme--dark.v-application { background-color: #121212 !important; }
+    .v-theme--dark .demo-header { background: #111827; border-bottom: 1px solid #2d3748; }
+    body.embedded .v-theme--dark .demo-header { background: #0e151e; border-bottom: 1px solid #253347; }
+    .v-theme--dark .custom-card, .v-theme--dark .production-card { background: #1e1e1e !important; color: #e0e0e0; }
+    
+    .v-theme--dark .summary-header { background: linear-gradient(to right, #1b5e20, #2c2c2c); border-bottom-color: #333; color: #a5d6a7; }
+    .v-theme--dark .days-card { background: linear-gradient(135deg, #1b5e20, #2e7d32); }
+    .v-theme--dark .days-title, .v-theme--dark .days-value { color: #fff; }
+    
+    .v-theme--dark .production-type { color: #e0e0e0; }
+    .v-theme--dark .list-label { color: #aaa; }
+    .v-theme--dark .list-value { color: #e0e0e0; }
+    .v-theme--dark .calendar-container { background-color: #1e1e1e; }
+    .v-theme--dark .calendar-header { color: #81c784; border-bottom-color: #333; }
+    .v-theme--dark .weekday { color: #aaa; }
+    
+    .v-theme--dark .calendar-day.workday { background-color: #2e7d32; color: #fff; }
+    .v-theme--dark .calendar-day.non-workday { background-color: #333; color: #666; }
+    .v-theme--dark .calendar-day.current-day { background: linear-gradient(135deg, #66bb6a, #2e7d32); box-shadow: 0 0 8px rgba(76, 175, 80, 0.5); }
+    .v-theme--dark .calendar-day.holiday { background-color: #b71c1c; color: #ffcdd2; }
+    .v-theme--dark .calendar-day.no-data { background-color: #2c2c2c !important; color: #555 !important; }
+
+    .v-theme--dark .production-title { background: linear-gradient(135deg, #1b5e20, #2e7d32); color: #fff; }
+    .v-theme--dark .grupo-bloque { background-color: #1e1e1e; border-color: #333; }
+    .v-theme--dark .grupo-header { background-color: #2c2c2c; border-bottom-color: #444; }
+    .v-theme--dark .grupo-header:hover { background-color: #383838; }
+    .v-theme--dark .grupo-titulo, .v-theme--dark .grupo-resumen { color: #81c784 !important; }
+    
+    .v-theme--dark .detail-table { background-color: #1e1e1e; }
+    .v-theme--dark .detail-table thead th { background-color: #2e7d32 !important; color: #fff !important; }
+    .v-theme--dark .detail-table tbody tr { background-color: #1e1e1e !important; color: #e0e0e0; }
+    .v-theme--dark .detail-table tbody tr:nth-child(even) { background-color: #252525 !important; }
+    .v-theme--dark .detail-table tbody tr:hover { background-color: #333 !important; }
+
+    /* Dark mode BOM materials block */
+    .v-theme--dark .insumo-card { background-color: #252525 !important; border-color: #444 !important; }
+    .v-theme--dark .insumo-card .text-blue-darken-3 { color: #90caf9 !important; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <v-app :theme="isDarkMode ? 'dark' : 'light'">
+    
+    <div class="demo-header">
+      <h2>📊 Production Planning Dashboard — Demo</h2>
+      <div style="display: flex; gap: 16px; align-items: center;">
+        <div class="theme-switch" :class="{ 'theme-switch--dark': isDarkMode }" @click="toggleDarkMode" title="Toggle Dark Mode">
+          <div class="theme-switch-circle">
+            <svg v-if="!isDarkMode" class="switch-icon sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg v-else class="switch-icon moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <v-main>
+      <div class="zoom-controls" :style="{ transform: `scale(${1 / zoom})` }">
+        <button @click="zoomIn">+</button>
+        <button @click="zoomOut">−</button>
+      </div>
+
+      <v-container fluid class="px-md-8 pt-4">
+        
+        <v-row class="mb-6">
+          <v-col cols="12" md="4">
+            <div class="calendar-container h-100">
+              <div class="calendar-header d-flex justify-space-between align-center">
+                <v-btn icon variant="text" @click="mesAnterior"><v-icon>mdi-chevron-left</v-icon></v-btn>
+                <h3 class="mx-2 mb-0">{{ mesActualNombre }} {{ anioActual }}</h3>
+                <v-btn icon variant="text" @click="mesSiguiente"><v-icon>mdi-chevron-right</v-icon></v-btn>
+              </div>
+
+              <div class="calendar-grid">
+                <div class="weekday" v-for="day in diasSemana" :key="day">{{ day }}</div>
+                <div v-for="dia in diasDelMes" :key="dia.fecha || dia.numero" :class="[
+                    'calendar-day',
+                    {
+                      'current-day': dia.fecha === diaSeleccionado,
+                      'workday': dia.habil,
+                      'non-workday': !dia.habil,
+                      'holiday': esFeriado(dia.fecha),
+                      'no-data': dia.habil && !tieneDatos(dia.fecha)
+                    }
+                  ]" @click="dia.habil && tieneDatos(dia.fecha) && seleccionarDia(dia.fecha)">
+                  {{ dia.numero }}
+                  <v-tooltip v-if="esFeriado(dia.fecha)" activator="parent" location="top">Holiday</v-tooltip>
+                  <v-tooltip v-else-if="dia.habil && !tieneDatos(dia.fecha)" activator="parent" location="top">No data</v-tooltip>
+                </div>
+              </div>
+            </div>
+          </v-col>
+
+          <v-col cols="12" md="8">
+            <v-card elevation="2" class="production-card h-100 border-0">
+              <div class="production-title d-flex justify-space-between align-center">
+                <span>Daily Production: {{ formatoFechaLarga(diaSeleccionado) }}</span>
+                <v-btn icon variant="text" @click="toggleTodo" class="text-white">
+                  <v-icon>{{ todoColapsado ? 'mdi-chevron-down' : 'mdi-chevron-up' }}</v-icon>
+                </v-btn>
+              </div>
+
+              <div class="pa-4">
+                <v-alert v-if="Object.keys(datosAgrupados).length === 0" type="info" variant="tonal" class="mb-4">
+                  No production data recorded for the selected day.
+                </v-alert>
+
+                <template v-for="(grupo, nombreGrupo) in datosAgrupados" :key="nombreGrupo">
+                  <div class="grupo-bloque">
+                    <div class="grupo-header d-flex justify-space-between align-center" @click="toggleGrupo(nombreGrupo)">
+                      <div class="d-flex align-center">
+                        <v-icon class="mr-2">{{ colapsadoGrupos[nombreGrupo] ? 'mdi-chevron-down' : 'mdi-chevron-up' }}</v-icon>
+                        <h4 class="grupo-titulo mb-0">{{ nombreGrupo }}</h4>
+                      </div>
+                      <div class="grupo-resumen">
+                        <strong>Day:</strong> {{ grupo.reduce((sum, item) => sum + item.cantidad, 0).toLocaleString('en-US') }} |
+                        <strong>Avg:</strong> {{ obtenerResumenGrupo(nombreGrupo).promedioMes.toLocaleString('en-US') }} |
+                        <strong>Month:</strong> {{ obtenerResumenGrupo(nombreGrupo).totalMes.toLocaleString('en-US') }}
+                      </div>
+                    </div>
+
+                    <v-expand-transition>
+                      <div v-show="!colapsadoGrupos[nombreGrupo]">
+                        <v-data-table :headers="encabezados" :items="grupo" density="compact" hide-default-footer class="detail-table">
+                          <template v-slot:item.fecha="{ item }">
+                            {{ formatoFechaCorta(item.fecha) }}
+                          </template>
+                        </v-data-table>
+                      </div>
+                    </v-expand-transition>
+                  </div>
+                </template>
+              </div>
+            </v-card>
+          </v-col>
+        </v-row>
+
+
+        <v-row justify="center" class="mb-6">
+          <v-col cols="12">
+            <v-card class="pa-6 custom-card" elevation="4" rounded="lg">
+              
+              <v-row class="mb-4" align="center">
+                <v-col cols="12" md="8" class="d-flex align-center">
+                  <h2 class="summary-header mb-0">
+                    📊 Production Planning &amp; MRP Forecast
+                  </h2>
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-card elevation="2" class="pa-4 days-card d-flex justify-space-between align-center" rounded="lg">
+                    <h3 class="days-title mb-0">🗓️ Remaining Working Days</h3>
+                    <p class="days-value mb-0">{{ formatNumber(resumen.diasHabilesRestantes) }}</p>
+                  </v-card>
+                </v-col>
+              </v-row>
+              
+              <v-divider class="mb-6"></v-divider>
+
+              <v-row dense>
+                <v-col v-for="(item, index) in resumen.produccion" :key="item.producto" cols="12" md="4">
+                  <v-card class="pa-4 custom-card" elevation="2" rounded="lg"
+                    :style="getCardStyle(item.producido, item.meta)" @click="toggleExpand(item.producto)">
+                    
+                    <div class="d-flex align-center justify-space-between mb-2">
+                      <h3 class="production-type">{{ item.producto }}</h3>
+                    </div>
+
+                    <v-progress-linear :model-value="getPorcentaje(item.producido, item.meta)"
+                      :color="getColor(item.producido, item.meta)" height="22" class="mb-4 progress-bar" rounded
+                      :striped="getPorcentaje(item.producido, item.meta) < 100">
+                      <template v-slot:default="{ value }">
+                        <strong style="color: #222 !important; font-size: 0.9rem; line-height: 1;">{{ value.toFixed(1) }}%</strong>
+                      </template>
+                    </v-progress-linear>
+
+                    <v-list dense class="pa-0 bg-transparent">
+                      <v-list-item class="list-item-align px-0">
+                        <span class="list-label mr-2">🔧 Produced</span>
+                        <span class="text-right list-value">{{ formatNumber(item.producido) }}</span>
+                      </v-list-item>
+                      <v-list-item class="list-item-align px-0">
+                        <span class="list-label mr-2">🎯 Target</span>
+                        <span class="text-right list-value">{{ formatNumber(item.meta) }}</span>
+                      </v-list-item>
+                      <v-list-item class="list-item-align px-0">
+                        <span class="list-label mr-2">⛔ Remaining</span>
+                        <span class="text-right list-value">{{ formatNumber(item.faltante) }}</span>
+                      </v-list-item>
+                      <v-list-item class="list-item-align px-0">
+                        <span class="list-label mr-2">📈 Required Daily</span>
+                        <span class="text-right list-value">{{ formatNumber(item.diarioNecesario, 1) }}</span>
+                      </v-list-item>
+                      <v-list-item class="list-item-align px-0">
+                        <span class="list-label mr-2">🕒 Start Date</span>
+                        <span class="text-right list-value">{{ formatFecha(item.fechaInicio) }}</span>
+                      </v-list-item>
+                    </v-list>
+
+                    <v-expand-transition>
+                      <div v-if="expandida === item.producto" class="mt-4">
+                        <v-divider class="my-3"></v-divider>
+                        <div class="font-weight-bold mb-3">🧩 Bill of Materials (BOM)</div>
+
+                        <v-card v-for="insumo in item.insumos || []" :key="insumo.codigo" class="pa-3 mb-2 insumo-card"
+                          style="border: 1px solid #ddd; background-color: #f9f9fc; box-shadow: none;">
+                          <div class="font-weight-bold text-blue-darken-3 mb-2">{{ insumo.producto }}</div>
+                          
+                          <div class="text-body-2 mb-1">
+                            Produced: {{ formatNumber(insumo.producido || 0) }} / {{ formatNumber(insumo.objetivo) }}
+                            <span v-if="insumo.objetivo <= insumo.producido">✅</span>
+                            <span v-else>❌ (remaining {{ formatNumber(insumo.objetivo - (insumo.producido || 0)) }})</span>
+                          </div>
+                          
+                          <div v-if="insumo.objetivo > insumo.producido" class="text-caption text-grey">
+                            Required daily: {{ formatNumber((insumo.objetivo - insumo.producido) / resumen.diasHabilesRestantes, 0) }}
+                          </div>
+                          
+                          <v-progress-linear :model-value="getPorcentaje(insumo.producido, insumo.objetivo)"
+                            :color="getColor(insumo.producido, insumo.objetivo)" height="16" class="my-3" rounded />
+                          
+                          <div class="text-body-2">Stock: {{ formatNumber(insumo.stockActual) }}</div>
+                        </v-card>
+                      </div>
+                    </v-expand-transition>
+                  </v-card>
+                </v-col>
+              </v-row>
+            </v-card>
+          </v-col>
+        </v-row>
+
+      </v-container>
+    </v-main>
+  </v-app>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vuetify@3.5.11/dist/vuetify.min.js"></script>
+
+<script>
+  if (window.self !== window.top) document.body.classList.add('embedded');
+
+  const { createApp } = Vue;
+  const { createVuetify } = Vuetify;
+
+  const app = createApp({
+    data() {
+      const hoy = new Date();
+      return {
+        // Environment variables
+        zoom: 1,
+        isDarkMode: false,
+        
+        // Planning variables
+        resumen: {
+          diasHabilesRestantes: 18,
+          produccion: []
+        },
+        expandida: null,
+
+        // Calendar & Table variables
+        diaSeleccionado: hoy.toISOString().split("T")[0],
+        produccionHistorial: [],
+        feriados: [],
+        diasSemana: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        mesActual: hoy.getMonth(),
+        anioActual: hoy.getFullYear(),
+        resumenporgrupo: [],
+        colapsadoGrupos: {},
+        todoColapsado: true,
+        
+        encabezados: [
+          { title: "Machine", value: "maquina", align: "center" },
+          { title: "Product", value: "producto", align: "center" },
+          { title: "Production", value: "cantidad", align: "center" },
+          { title: "Minutes", value: "minutos", align: "center" },
+          { title: "Average", value: "promedio", align: "center" },
+          { title: "Monthly Total", value: "totalMes", align: "center" },
+        ]
+      };
+    },
+    computed: {
+      mesActualNombre() {
+        const meses = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        return meses[this.mesActual];
+      },
+      diasDelMes() {
+        const firstDay = new Date(this.anioActual, this.mesActual, 1);
+        const lastDay = new Date(this.anioActual, this.mesActual + 1, 0);
+        const days = [];
+
+        for (let i = 0; i < firstDay.getDay(); i++) {
+          days.push({ numero: '', fecha: null, habil: false });
+        }
+
+        for (let d = 1; d <= lastDay.getDate(); d++) {
+          const date = new Date(this.anioActual, this.mesActual, d);
+          const fechaISO = date.toISOString().split("T")[0];
+          const diaSemana = date.getDay();
+          days.push({
+            numero: d,
+            fecha: fechaISO,
+            habil: diaSemana >= 1 && diaSemana <= 5
+          });
+        }
+        return days;
+      },
+      datosAgrupados() {
+        const agrupado = {};
+        this.produccionHistorial
+          .filter(item => item.fecha === this.diaSeleccionado)
+          .forEach(item => {
+            if (!agrupado[item.grupo]) agrupado[item.grupo] = [];
+            agrupado[item.grupo].push(item);
+          });
+        return agrupado;
+      }
+    },
+    mounted() {
+      this.cargarPreferenciasVisuales();
+      this.generarDatosSimulados();
+    },
+    methods: {
+      cargarPreferenciasVisuales() {
+        const savedDark = localStorage.getItem('demo_plan_dark_v8');
+        if (savedDark !== null) this.isDarkMode = savedDark === 'true';
+        this.applyThemeToBody();
+
+        const savedZoom = localStorage.getItem('demo_plan_zoom_v8');
+        if (savedZoom !== null) {
+          this.zoom = parseFloat(savedZoom);
+          this.applyZoom();
+        }
+      },
+      toggleDarkMode() {
+        this.isDarkMode = !this.isDarkMode;
+        localStorage.setItem('demo_plan_dark_v8', this.isDarkMode);
+        this.applyThemeToBody();
+      },
+      applyThemeToBody() {
+        document.body.style.backgroundColor = this.isDarkMode ? '#121212' : '#eef2f6';
+      },
+      applyZoom() {
+        document.body.style.zoom = this.zoom;
+        localStorage.setItem('demo_plan_zoom_v8', this.zoom);
+      },
+      zoomIn() { this.zoom = Math.min(this.zoom + 0.1, 2); this.applyZoom(); },
+      zoomOut() { this.zoom = Math.max(this.zoom - 0.1, 0.5); this.applyZoom(); },
+
+      toggleExpand(producto) {
+        this.expandida = this.expandida === producto ? null : producto;
+      },
+      getPorcentaje(producido, meta) { return meta > 0 ? (producido / meta) * 100 : 0; },
+      getColor(producido, meta) {
+        const p = this.getPorcentaje(producido, meta);
+        if (p >= 100) return "green-darken-2";
+        if (p >= 85) return "light-green-darken-1";
+        if (p >= 70) return "amber-darken-1";
+        if (p >= 50) return "orange-darken-1";
+        return "red-darken-1";
+      },
+      getCardStyle(producido, meta) {
+        if(this.isDarkMode) {
+          const p = this.getPorcentaje(producido, meta);
+          let border = p >= 100 ? "#4CAF50" : p >= 85 ? "#81C784" : p >= 70 ? "#FFD54F" : p >= 50 ? "#FFB74D" : "#E57373";
+          return { "border-top": `4px solid ${border}`, transition: "all 0.3s ease" };
+        } else {
+          const p = this.getPorcentaje(producido, meta);
+          let bg, border;
+          if (p >= 100) { bg = "rgba(165, 214, 167, 0.1)"; border = "#4CAF50"; } 
+          else if (p >= 85) { bg = "rgba(200, 230, 201, 0.1)"; border = "#81C784"; } 
+          else if (p >= 70) { bg = "rgba(255, 245, 157, 0.1)"; border = "#FFD54F"; } 
+          else if (p >= 50) { bg = "rgba(255, 224, 130, 0.1)"; border = "#FFB74D"; } 
+          else { bg = "rgba(255, 205, 210, 0.1)"; border = "#E57373"; }
+          return { "background-color": bg, "border-top": `4px solid ${border}`, transition: "all 0.3s ease" };
+        }
+      },
+      formatNumber(value, decimals = 0) {
+        if (isNaN(value)) return value;
+        return new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+      },
+      formatFecha(fechaStr) {
+        if (!fechaStr) return "-";
+        const soloFecha = fechaStr.split("T")[0]; 
+        const date = new Date(`${soloFecha}T12:00:00`); 
+        return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+      },
+
+      seleccionarDia(fecha) { this.diaSeleccionado = fecha; },
+      esFeriado(fecha) { return this.feriados.includes(fecha); },
+      tieneDatos(fecha) { return this.produccionHistorial.some(item => item.fecha === fecha); },
+      formatoFechaLarga(fecha) {
+        if (!fecha) return '';
+        const [anio, mes, dia] = fecha.split('-');
+        return new Date(anio, mes - 1, dia).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+      },
+      formatoFechaCorta(fecha) {
+        if (!fecha) return '';
+        const [anio, mes, dia] = fecha.split('-');
+        return new Date(anio, mes - 1, dia).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+      },
+      toggleGrupo(nombreGrupo) { this.colapsadoGrupos[nombreGrupo] = !this.colapsadoGrupos[nombreGrupo]; },
+      toggleTodo() {
+        this.todoColapsado = !this.todoColapsado;
+        for (const grupo in this.colapsadoGrupos) this.colapsadoGrupos[grupo] = this.todoColapsado;
+      },
+      mesAnterior() { if (this.mesActual === 0) { this.mesActual = 11; this.anioActual--; } else { this.mesActual--; } },
+      mesSiguiente() { if (this.mesActual === 11) { this.mesActual = 0; this.anioActual++; } else { this.mesActual++; } },
+      obtenerResumenGrupo(nombreGrupo) {
+        const mesStr = `${this.anioActual}-${String(this.mesActual + 1).padStart(2, '0')}`;
+        const resumen = this.resumenporgrupo.find(r => r.grupo === nombreGrupo && r.mes === mesStr);
+        return resumen || { totalMes: 0, promedioMes: 0 };
+      },
+
+      generarDatosSimulados() {
+        const hoy = new Date();
+        const strMes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+        
+        this.resumen = {
+          diasHabilesRestantes: 14,
+          produccion: [
+            {
+              producto: "50mm Aluminum Profile",
+              producido: 12500, meta: 15000, faltante: 2500, diarioNecesario: 178.5, fechaInicio: `${strMes}-01`,
+              insumos: [
+                { codigo: "AL01", producto: "Aluminum Ingot", producido: 12000, objetivo: 15000, stockActual: 4500 },
+                { codigo: "PNT1", producto: "White Polyester Powder Coating", producido: 13000, objetivo: 14000, stockActual: 1200 }
+              ]
+            },
+            {
+              producto: "110mm Reinforced PVC Pipe",
+              producido: 6000, meta: 12000, faltante: 6000, diarioNecesario: 428.5, fechaInicio: `${strMes}-05`,
+              insumos: [
+                { codigo: "PVC01", producto: "PVC Resin", producido: 5500, objetivo: 12000, stockActual: 1000 }
+              ]
+            },
+            {
+              producto: "IP65 Sealed Enclosure",
+              producido: 8500, meta: 8000, faltante: 0, diarioNecesario: 0, fechaInicio: `${strMes}-02`,
+              insumos: [
+                { codigo: "ABS01", producto: "ABS Polymer", producido: 8500, objetivo: 8000, stockActual: 300 }
+              ]
+            }
+          ]
+        };
+
+        const historial = [];
+        const gruposInfo = ["Plastic Injection", "Extrusion", "CNC Machining"];
+        
+        for (let d = 1; d <= hoy.getDate(); d++) {
+          const fechaStr = `${strMes}-${String(d).padStart(2, '0')}`;
+          const diaSemana = new Date(hoy.getFullYear(), hoy.getMonth(), d).getDay();
+          
+          if (diaSemana >= 1 && diaSemana <= 5) {
+            historial.push(
+              { fecha: fechaStr, grupo: "Plastic Injection", maquina: "Injection Press A", producto: "IP65 Enclosure", cantidad: 650 + Math.floor(Math.random()*100), minutos: 420, promedio: 680, totalMes: 8500 },
+              { fecha: fechaStr, grupo: "Extrusion", maquina: "Extruder 1", producto: "PVC Pipe", cantidad: 450 + Math.floor(Math.random()*50), minutos: 380, promedio: 460, totalMes: 6000 },
+              { fecha: fechaStr, grupo: "CNC Machining", maquina: "Haas CNC Lathe", producto: "Steel Bushing", cantidad: 1200 + Math.floor(Math.random()*200), minutos: 450, promedio: 1250, totalMes: 15400 }
+            );
+          }
+        }
+        this.produccionHistorial = historial;
+
+        if (!this.tieneDatos(this.diaSeleccionado) && historial.length > 0) {
+          this.diaSeleccionado = historial[historial.length - 1].fecha;
+        }
+        
+        this.resumenporgrupo = [
+          { grupo: "Plastic Injection", mes: strMes, totalMes: 8500, promedioMes: 680 },
+          { grupo: "Extrusion", mes: strMes, totalMes: 6000, promedioMes: 460 },
+          { grupo: "CNC Machining", mes: strMes, totalMes: 15400, promedioMes: 1250 }
+        ];
+
+        gruposInfo.forEach(g => this.colapsadoGrupos[g] = true);
+        this.todoColapsado = true;
+        this.feriados = [`${strMes}-09`];
+      }
+    }
+  });
+
+  app.use(createVuetify());
+  app.mount('#app');
+</script>
+
+</body>
+</html>

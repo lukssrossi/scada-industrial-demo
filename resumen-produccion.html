@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Executive Production Summary — SCADA Demo</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+  /* ===== VARIABLES ===== */
+  .rp-root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-light: #3b82f6;
+    --success: #10b981;
+    --success-dark: #059669;
+    --warning: #f59e0b;
+    --warning-dark: #d97706;
+    --danger: #ef4444;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-400: #9ca3af;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --radius-sm: 0.375rem;
+    --radius: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'SF Mono', 'Menlo', 'Monaco', 'Cascadia Code', 'Consolas', monospace;
+  }
+
+  html { min-height: 100%; background: #eef2f6; }
+  body { margin: 0; min-height: 100%; background: #eef2f6; font-family: var(--font-sans); transition: background-color 0.35s ease, color 0.2s ease; }
+  #app { min-height: 100vh; background: inherit; }
+
+  /* Header */
+  .demo-header {
+    background: #1f2a60;
+    color: white;
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 64px;
+    box-sizing: border-box;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .demo-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  body.embedded .demo-header {
+    height: 42px;
+    padding: 6px 16px;
+    background: #121a24;
+    border-bottom: 1px solid #253347;
+    justify-content: flex-end;
+  }
+  body.embedded .demo-header h2 { display: none; }
+
+  .demo-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .demo-header .regen-btn {
+    padding: 0 14px;
+    height: 32px;
+    border-radius: 4px;
+    border: none;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: #b91c1c;
+    color: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: background 0.2s ease, filter 0.15s ease;
+  }
+  .demo-header .regen-btn:hover {
+    background: #991b1b;
+    filter: brightness(1.05);
+  }
+
+  .theme-switch {
+    position: relative;
+    width: 58px;
+    height: 32px;
+    box-sizing: border-box;
+    background-color: #94a3b8;
+    border-radius: 32px;
+    cursor: pointer;
+    transition: background-color 0.4s ease;
+    display: flex;
+    align-items: center;
+    padding: 0 2px;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  .theme-switch--dark { background-color: #334155; }
+  .theme-switch-circle {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    background-color: #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transform: translateX(0);
+  }
+  .theme-switch--dark .theme-switch-circle {
+    transform: translateX(30px);
+    background-color: #0f172a;
+  }
+  .switch-icon { width: 14px; height: 14px; transition: color 0.4s ease; }
+  .switch-icon.sun { color: #f59e0b; }
+  .switch-icon.moon { color: #f8fafc; }
+
+  .zoom-controls {
+    position: fixed; right: 6px; top: 50%; transform: translateY(-50%);
+    transform-origin: right center;
+    display: flex; flex-direction: column; gap: 6px; z-index: 99999;
+  }
+  .zoom-controls button {
+    width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: rgba(0, 0, 0, 0.35); color: white; font-size: 16px; font-weight: bold;
+    cursor: pointer;
+  }
+  .zoom-controls button:hover { background: rgba(0, 0, 0, 0.65); }
+
+  .rp-root {
+    font-family: var(--font-sans);
+    max-width: 1400px;
+    margin: 1.5rem auto;
+    background: white;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--gray-200);
+    overflow: hidden;
+    color: var(--gray-700);
+    line-height: 1.5;
+    position: relative;
+  }
+
+  .rp-header {
+    background: linear-gradient(135deg, var(--gray-800) 0%, var(--gray-900) 100%);
+    padding: 1.5rem 2rem;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .rp-title { font-size: 1.875rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; }
+  .rp-sub { margin-top: 0.5rem; font-size: 1rem; color: var(--gray-300); font-weight: 400; }
+
+  .rp-head-stats { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+  .rp-pill {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 1.25rem;
+    min-width: 130px;
+    transition: all 0.15s ease;
+  }
+  .rp-pill:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+  .rp-pill.ok { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); }
+  .rp-pill.warn { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.3); }
+  .rp-pill.danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); }
+  .rp-pill-label {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gray-300);
+    margin-bottom: 0.25rem;
+  }
+  .rp-pill b { font-size: 1.5rem; font-weight: 600; color: white; line-height: 1.2; }
+
+  .rp-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1rem 2rem;
+    background: white;
+    border-bottom: 1px solid var(--gray-200);
+    flex-wrap: wrap;
+  }
+
+  .nav-btn, .today-btn, .multi-btn, .clear-btn {
+    border: none;
+    border-radius: var(--radius);
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .nav-btn { background: white; color: var(--gray-700); border: 1px solid var(--gray-300); }
+  .nav-btn:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-400); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .today-btn { background: var(--primary); color: white; border: 1px solid var(--primary-dark); }
+  .today-btn:hover:not(:disabled) { background: var(--primary-dark); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .multi-btn { background: white; color: var(--primary); border: 1px solid var(--primary); }
+  .multi-btn:hover:not(:disabled) { background: var(--primary); color: white; transform: translateY(-1px); box-shadow: var(--shadow); }
+  .clear-btn { background: white; color: var(--danger); border: 1px solid var(--danger); }
+  .clear-btn:hover:not(:disabled) { background: var(--danger); color: white; transform: translateY(-1px); box-shadow: var(--shadow); }
+  .nav-btn:disabled, .today-btn:disabled, .multi-btn:disabled, .clear-btn:disabled {
+    opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none;
+  }
+  .nav-date {
+    min-width: 180px; text-align: center; font-weight: 600; color: var(--gray-700);
+    background: var(--gray-100); padding: 0.5rem 1rem; border-radius: var(--radius);
+    font-size: 0.875rem; border: 1px solid var(--gray-200);
+  }
+
+  .rp-body { padding: 2rem; background: var(--gray-50); }
+  .rp-empty {
+    padding: 3rem 2rem; border: 2px dashed var(--gray-300); border-radius: var(--radius-lg);
+    background: white; color: var(--gray-500); text-align: center; font-size: 1rem;
+  }
+
+  .rp-group {
+    background: white; border: 1px solid var(--gray-200); border-radius: var(--radius-lg);
+    margin: 1.5rem 0; overflow: hidden; box-shadow: var(--shadow); transition: all 0.2s ease;
+  }
+  .rp-group:hover { box-shadow: var(--shadow-md); border-color: var(--gray-300); }
+  .rp-group-head { background: var(--gray-50); padding: 1rem 1.5rem; border-bottom: 1px solid var(--gray-200); }
+  .rp-group-head h4 {
+    margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--gray-900);
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  }
+  .rp-group-meta {
+    font-size: 0.875rem; font-weight: 400; color: var(--gray-600);
+    background: white; padding: 0.375rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--gray-200);
+  }
+  .rp-group-meta strong { color: var(--gray-900); font-weight: 600; margin: 0 0.25rem 0 0.5rem; }
+
+  .rp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; background: white; }
+  .rp-table th {
+    background: var(--gray-50); padding: 1rem; text-align: left; font-weight: 600; color: var(--gray-700);
+    border-bottom: 2px solid var(--gray-200); white-space: nowrap; font-size: 0.875rem;
+    text-transform: uppercase; letter-spacing: 0.025em;
+  }
+  .rp-table td { padding: 1rem; border-bottom: 1px solid var(--gray-200); vertical-align: middle; color: var(--gray-600); }
+  .ta-r { text-align: right; font-family: var(--font-mono); font-weight: 500; }
+  .ta-c { text-align: center; }
+  .td-producto {
+    vertical-align: top; min-width: 240px; background: var(--gray-50); border-right: 1px solid var(--gray-200);
+  }
+  .prod-codigo {
+    font-size: 0.75rem; color: var(--gray-500); font-family: var(--font-mono); background: white;
+    display: inline-block; padding: 0.125rem 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--gray-200);
+    margin-top: 0.35rem;
+  }
+  .td-strong { font-weight: 700; color: var(--primary-dark); background: rgba(37, 99, 235, 0.04); }
+
+  .row-ok { background: rgba(16, 185, 129, 0.02); }
+  .row-pending:hover { background: var(--gray-50); }
+  .row-cancel { background: rgba(239, 68, 68, 0.04); }
+
+  .rp-chip {
+    display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.025em;
+  }
+  .rp-chip.ok { background: rgba(16, 185, 129, 0.1); color: var(--success-dark); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .rp-chip.warn { background: rgba(245, 158, 11, 0.1); color: var(--warning-dark); border: 1px solid rgba(245, 158, 11, 0.2); }
+  .rp-chip.anulado { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+  .rp-chip.pendiente { background: rgba(245,158,11,0.12); color: #b45309; border: 1px solid rgba(245,158,11,0.35); }
+
+  .btn {
+    border: none; border-radius: var(--radius); padding: 0.5rem 1rem; font-size: 0.75rem; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; text-transform: uppercase; letter-spacing: 0.025em;
+  }
+  .btn-on { background: var(--success); color: white; border: 1px solid var(--success-dark); }
+  .btn-on:hover { background: var(--success-dark); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn-off { background: white; color: var(--gray-700); border: 1px solid var(--gray-300); }
+  .btn-off:hover { background: var(--gray-100); border-color: var(--gray-400); transform: translateY(-1px); box-shadow: var(--shadow); }
+
+  .rp-actions-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .btn-acc {
+    border: none; border-radius: var(--radius-lg); padding: 0.5rem 1rem; font-size: 0.72rem; font-weight: 700;
+    cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+    text-transform: uppercase; letter-spacing: 0.04em; min-width: 108px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .btn-acc:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+  .btn-acc:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn-acc--cargar {
+    background: linear-gradient(160deg, #059669 0%, #10b981 45%, #34d399 100%);
+    color: #fff; border: 1px solid rgba(16, 185, 129, 0.6);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  }
+  .btn-acc--descargar {
+    background: linear-gradient(160deg, #475569 0%, #64748b 50%, #94a3b8 100%);
+    color: #f8fafc; border: 1px solid rgba(100, 116, 139, 0.8);
+    box-shadow: 0 4px 14px rgba(71, 85, 105, 0.35);
+  }
+  .btn-acc--anular {
+    background: linear-gradient(160deg, #b91c1c 0%, #ef4444 50%, #f87171 100%);
+    color: #fff; border: 1px solid rgba(248, 113, 113, 0.5);
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+  }
+  .btn-acc--guardar {
+    background: linear-gradient(160deg, #d97706 0%, #f59e0b 100%);
+    color: #1c1917; border: 1px solid rgba(245, 158, 11, 0.6);
+    min-width: 96px;
+  }
+
+  .rp-metas { margin-top: 2.5rem; }
+  .rp-section-title {
+    color: var(--gray-900); font-size: 1.5rem; font-weight: 600; margin-bottom: 1.5rem; letter-spacing: -0.025em;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .rp-days-card {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 2rem; display: inline-block;
+    color: white; box-shadow: var(--shadow-md);
+  }
+  .rp-days-label { font-size: 0.875rem; opacity: 0.9; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.025em; }
+  .rp-days-value { font-size: 2.25rem; font-weight: 700; line-height: 1; }
+  .rp-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+  .rp-meta-card {
+    background: white; border-radius: var(--radius-lg); padding: 1.25rem; box-shadow: var(--shadow);
+    transition: all 0.2s ease; border: 1px solid var(--gray-200);
+  }
+  .rp-meta-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--gray-300); }
+  .rp-meta-top { display: flex; align-items: center; margin-bottom: 1rem; gap: 0.75rem; }
+  .rp-meta-title { font-weight: 600; font-size: 1.125rem; color: var(--gray-900); flex: 1; }
+  .rp-meta-pct { margin-left: auto; color: white; border-radius: 9999px; padding: 0.25rem 0.875rem; font-size: 0.875rem; font-weight: 700; box-shadow: var(--shadow-sm); }
+  .rp-meta-line {
+    margin-bottom: 0.5rem; font-size: 0.9375rem; color: var(--gray-600);
+    display: flex; justify-content: space-between; padding: 0.25rem 0; border-bottom: 1px dashed var(--gray-200);
+  }
+  .rp-meta-line:last-child { border-bottom: none; }
+  .rp-meta-line b { color: var(--gray-700); font-weight: 600; }
+
+  .dlg-backdrop {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 999;
+  }
+  .dark-theme .dlg-backdrop { background: rgba(2, 6, 23, 0.82); }
+  .dlg-card {
+    width: min(500px, calc(100vw - 2rem)); max-height: 85vh; overflow: hidden; background: white;
+    border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); border: 1px solid var(--gray-200);
+  }
+  .dlg-head { padding: 1.5rem; border-bottom: 1px solid var(--gray-200); background: white; }
+  .dlg-title { font-weight: 700; color: var(--gray-900); font-size: 1.25rem; margin-bottom: 0.25rem; }
+  .dlg-sub { font-size: 0.875rem; color: var(--gray-500); }
+  .dlg-body { padding: 1rem 1.5rem; max-height: 50vh; overflow-y: auto; background: var(--gray-50); }
+  .dlg-check {
+    display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1rem; background: white;
+    border: 1px solid var(--gray-200); border-radius: var(--radius); margin: 0.5rem 0; cursor: pointer;
+  }
+  .dlg-check:hover { background: var(--gray-50); border-color: var(--primary); }
+  .dlg-check input { width: 1.125rem; height: 1.125rem; accent-color: var(--primary); margin: 0; }
+  .dlg-check-text { display: flex; flex-direction: column; gap: 0.125rem; }
+  .dlg-check-date { font-family: var(--font-mono); font-size: 0.875rem; color: var(--gray-900); font-weight: 600; }
+  .dlg-check-label { font-size: 0.8125rem; color: var(--gray-500); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1.25rem 1.5rem; border-top: 1px solid var(--gray-200); background: white; }
+
+  .edit-active .rp-table tbody tr { background: #fffdf5; }
+  .edit-active .rp-table tbody tr:hover td { background: #fff7d6; }
+  .edit-active input, .edit-active select {
+    border: 1px solid #f59e0b; background: #fff8e1; border-radius: 4px; padding: 3px 6px; font-weight: 600; max-width: 100%;
+  }
+  .edit-active .td-producto { background: #fff3cd; }
+
+  .toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 0.75rem 1.25rem; background: var(--gray-900); color: white;
+    border-radius: var(--radius); font-size: 0.875rem; z-index: 2000; box-shadow: var(--shadow-lg);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; pointer-events: auto; }
+  .dark-theme .toast { background: linear-gradient(135deg, #1e293b, #312e81); border: 1px solid #475569; }
+
+  /* Dark Mode */
+  html.dark-theme { background: #0b1120 !important; }
+  body.dark-theme,
+  .dark-theme {
+    background: #0b1120 !important;
+    background-image: linear-gradient(180deg, #0b1120 0%, #111827 35%, #1e1b4b 70%, #0b1120 100%) !important;
+    background-attachment: fixed !important;
+  }
+  body.dark-theme #app {
+    background: transparent !important;
+  }
+  .dark-theme .rp-root {
+    background: linear-gradient(180deg, #1e293b 0%, #172554 100%);
+    border-color: #334155; color: #e2e8f0;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  }
+  .dark-theme .rp-header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 40%, #134e4a 100%);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.8);
+  }
+  .dark-theme .rp-sub { color: #94a3b8; }
+  .dark-theme .rp-toolbar {
+    background: #1e293b; border-bottom-color: #334155;
+  }
+  .dark-theme .nav-date { background: #0f172a; border-color: #475569; color: #f1f5f9; }
+  .dark-theme .nav-btn { background: #334155; color: #e2e8f0; border-color: #475569; }
+  .dark-theme .nav-btn:hover:not(:disabled) { background: #475569; }
+  .dark-theme .today-btn { background: linear-gradient(160deg, #2563eb, #3b82f6); border-color: #1d4ed8; }
+  .dark-theme .multi-btn { background: #1e293b; color: #38bdf8; border-color: #38bdf8; }
+  .dark-theme .multi-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+  .dark-theme .clear-btn { background: rgba(127, 29, 29, 0.25); color: #fecaca; border-color: #f87171; }
+  .dark-theme .rp-body { background: #0f172a; }
+  .dark-theme .rp-empty { background: #1e293b; border-color: #475569; color: #94a3b8; }
+  .dark-theme .rp-group { background: #1e293b; border-color: #334155; }
+  .dark-theme .rp-group-head { background: linear-gradient(90deg, #334155 0%, #1e293b 100%); border-bottom-color: #475569; }
+  .dark-theme .rp-group-head h4 { color: #f8fafc; }
+  .dark-theme .rp-group-meta { background: #0f172a; border-color: #475569; color: #cbd5e1; }
+  .dark-theme .rp-group-meta strong { color: #f8fafc; }
+  .dark-theme .rp-table {
+    background: #1e293b !important;
+  }
+  .dark-theme .rp-table thead th {
+    background: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-bottom: 2px solid #475569 !important;
+  }
+  .dark-theme .rp-table tbody td {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-bottom-color: #475569 !important;
+  }
+  .dark-theme .rp-table tbody tr:hover td {
+    background-color: #334155 !important;
+    color: #ffffff !important;
+  }
+  .dark-theme .rp-table tbody tr.row-ok td {
+    background-color: rgba(6, 78, 59, 0.55) !important;
+    color: #ecfdf5 !important;
+  }
+  .dark-theme .rp-table tbody tr.row-ok:hover td {
+    background-color: rgba(16, 185, 129, 0.35) !important;
+  }
+  .dark-theme .rp-table tbody tr.row-cancel td {
+    background-color: rgba(127, 29, 29, 0.35) !important;
+    color: #fecaca !important;
+  }
+  .dark-theme .rp-table tbody tr.row-pending:hover td {
+    background-color: #334155 !important;
+  }
+  .dark-theme .td-producto {
+    background-color: #172554 !important;
+    border-right-color: #475569 !important;
+    color: #f8fafc !important;
+  }
+  .dark-theme .td-producto div {
+    color: #f8fafc !important;
+  }
+  .dark-theme .prod-codigo {
+    background: #0f172a !important;
+    border-color: #64748b !important;
+    color: #cbd5e1 !important;
+  }
+  .dark-theme .td-strong {
+    background: rgba(30, 58, 138, 0.65) !important;
+    color: #bfdbfe !important;
+  }
+  .dark-theme .rp-table strong {
+    color: #f8fafc !important;
+  }
+  .dark-theme .rp-table .ta-r {
+    color: #e2e8f0 !important;
+  }
+  .dark-theme .rp-table .ta-c {
+    color: #f1f5f9 !important;
+  }
+  .dark-theme .rp-chip.ok {
+    background: rgba(16, 185, 129, 0.25) !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(52, 211, 153, 0.5) !important;
+  }
+  .dark-theme .rp-chip.pendiente {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+    border-color: rgba(251, 191, 36, 0.45) !important;
+  }
+  .dark-theme .rp-chip.anulado {
+    background: rgba(185, 28, 28, 0.35) !important;
+    color: #fecaca !important;
+    border-color: rgba(248, 113, 113, 0.45) !important;
+  }
+  .dark-theme .rp-section-title { color: #f8fafc; }
+  .dark-theme .rp-days-card {
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 50%, #0d9488 100%);
+  }
+  .dark-theme .rp-meta-card {
+    background: linear-gradient(165deg, #1e293b 0%, #172554 100%); border-color: #334155;
+  }
+  .dark-theme .rp-meta-line { color: #cbd5e1; border-bottom-color: #334155; }
+  .dark-theme .rp-meta-line b { color: #f8fafc; }
+  .dark-theme .rp-meta-title { color: #f8fafc; }
+  .dark-theme .dlg-card { background: #1e293b; border-color: #334155; }
+  .dark-theme .dlg-head { background: #1e293b; border-bottom-color: #334155; }
+  .dark-theme .dlg-title { color: #f8fafc; }
+  .dark-theme .dlg-sub { color: #94a3b8; }
+  .dark-theme .dlg-body { background: #0f172a; }
+  .dark-theme .dlg-check { background: #1e293b; border-color: #334155; }
+  .dark-theme .dlg-check:hover { border-color: #38bdf8; background: #172554; }
+  .dark-theme .dlg-check-date { color: #f8fafc; }
+  .dark-theme .dlg-actions { background: #1e293b; border-top-color: #334155; }
+  .dark-theme .edit-active .rp-table tbody tr td {
+    background-color: rgba(120, 53, 15, 0.35) !important;
+  }
+  .dark-theme .edit-active .rp-table tbody tr:hover td {
+    background-color: rgba(154, 52, 18, 0.45) !important;
+  }
+  .dark-theme .edit-active .td-producto {
+    background-color: rgba(120, 53, 15, 0.5) !important;
+  }
+  .dark-theme .edit-active input, .dark-theme .edit-active select {
+    border-color: #f59e0b !important;
+    background: #292524 !important;
+    color: #fef3c7 !important;
+  }
+  .dark-theme .demo-header {
+    background: #1f2a60 !important;
+  }
+  body.embedded.dark-theme .demo-header {
+    background: #0e151e !important;
+    border-bottom: 1px solid #253347;
+  }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="demo-header">
+    <h2>🏭 Industrial Production Summary</h2>
+    <div class="demo-header-actions">
+      <button type="button" class="regen-btn" @click="regenerarDatos">Regenerate Data</button>
+      <div class="theme-switch" :class="{ 'theme-switch--dark': isDarkMode }" @click="toggleDarkMode" title="Light / Dark mode">
+        <div class="theme-switch-circle">
+          <svg v-if="!isDarkMode" class="switch-icon sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg v-else class="switch-icon moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="zoom-controls" :style="{ transform: `translateY(-50%) scale(${1 / zoom})` }">
+    <button type="button" @click="zoomIn" title="Zoom in">+</button>
+    <button type="button" @click="zoomOut" title="Zoom out">−</button>
+  </div>
+
+  <div class="rp-root" :class="{ 'edit-active': editMode }">
+    <div class="rp-header">
+      <div>
+        <div class="rp-title">📊 Executive Production Report</div>
+        <div class="rp-sub">{{ fechaTitulo || "-" }}</div>
+      </div>
+      <div class="rp-head-stats">
+        <div class="rp-pill">
+          <span class="rp-pill-label">Products</span>
+          <b>{{ resumen.totalProductos }}</b>
+        </div>
+        <div class="rp-pill ok">
+          <span class="rp-pill-label">Logged</span>
+          <b>{{ resumen.totalCargados }}</b>
+        </div>
+        <div class="rp-pill warn">
+          <span class="rp-pill-label">Pending</span>
+          <b>{{ resumen.totalPendientes }}</b>
+        </div>
+        <div class="rp-pill danger">
+          <span class="rp-pill-label">Voided</span>
+          <b>{{ resumen.totalAnulados }}</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="rp-toolbar">
+      <button type="button" class="nav-btn" :disabled="editMode || multipleMode || !fechaAnterior" @click="irFecha(fechaAnterior)">← Previous</button>
+      <button type="button" class="today-btn" :disabled="editMode || multipleMode || !ultFechaDisponible" @click="irHoy">Today</button>
+      <div class="nav-date">{{ fechaCabecera || "-" }}</div>
+      <button type="button" class="nav-btn" :disabled="editMode || multipleMode || !fechaSiguiente" @click="irFecha(fechaSiguiente)">Next →</button>
+      <button type="button" class="multi-btn" :disabled="editMode || !view.fechasDisponibles.length" @click="abrirDialog">Multi-Date</button>
+      <button v-if="multipleMode" type="button" class="clear-btn" :disabled="editMode" @click="limpiarMultiples">Clear Selection</button>
+      <button type="button" class="nav-btn" @click="editMode = !editMode">{{ editMode ? 'Done Editing' : 'Edit' }}</button>
+    </div>
+
+    <div class="rp-body">
+      <div v-if="!gruposView.length" class="rp-empty">No production records for the current selection.</div>
+
+      <div v-for="grupo in gruposView" :key="grupo.grupo" class="rp-group">
+        <div class="rp-group-head">
+          <h4>
+            <span>🔹 {{ grupo.tituloGrupo }}</span>
+            <span class="rp-group-meta">
+              {{ totalLabel }}: <strong>{{ fmtNum(grupo.totalDia) }}</strong>
+              Pending: <strong>{{ grupo.pendientes }}</strong>
+            </span>
+          </h4>
+        </div>
+
+        <table class="rp-table">
+          <thead>
+            <tr>
+              <th v-if="multipleMode">📅 Date</th>
+              <th>⚙️ Machine</th>
+              <th>📦 Product</th>
+              <th class="ta-r">🔢 Quantity</th>
+              <th class="ta-r">{{ totalLabel }}</th>
+              <th class="ta-r">⏱️ Minutes</th>
+              <th class="ta-c">✅ Status</th>
+              <th class="ta-c">⚡ Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in grupo.productos"
+              :key="grupo.grupo + '-' + item._rowKey"
+              :class="{
+                'row-ok': estadoItem(item) === 'logged',
+                'row-pending': estadoItem(item) === 'pending',
+                'row-cancel': estadoItem(item) === 'voided'
+              }"
+            >
+              <td v-if="multipleMode">{{ item.reg.fecha }}</td>
+              <td>
+                <strong>{{ etiquetaMaquina(item.reg.maquina) }}</strong>
+              </td>
+              <td class="td-producto">
+                <div v-if="!editMode">{{ item.producto }}</div>
+                <select v-else v-model="editBuffer[item.reg._key].producto">
+                  <option
+                    v-for="p in productosFiltradosMaquina(item.reg.maquina, item.codigo)"
+                    :key="p.codigo"
+                    :value="p.codigo"
+                  >{{ p.codigo }} · {{ p.nombre }}</option>
+                </select>
+                <div class="prod-codigo">{{ item.codigo }}</div>
+              </td>
+              <td class="ta-r">
+                <span v-if="!editMode">{{ fmtNum(item.reg.cantidad) }}</span>
+                <input
+                  v-else
+                  type="number"
+                  min="0"
+                  v-model.number="editBuffer[item.reg._key].cantidad"
+                  @change="validarCantidad(item.reg._key)"
+                  style="width:80px"
+                />
+              </td>
+              <td class="ta-r td-strong">{{ fmtNum(item.totalDia) }}</td>
+              <td class="ta-r">{{ fmtNum(item.reg.minutos) }}</td>
+              <td class="ta-c">
+                <span class="rp-chip" :class="estadoClase(item)">{{ estadoItem(item) }}</span>
+              </td>
+              <td class="ta-c">
+                <div class="rp-actions-wrap">
+                  <button
+                    v-if="estadoItem(item) !== 'logged'"
+                    type="button"
+                    class="btn-acc btn-acc--cargar"
+                    @click="accionProduccion('logged', item)"
+                  >Log</button>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn-acc btn-acc--descargar"
+                    @click="accionProduccion('revert', item)"
+                  >Revert</button>
+                  <button
+                    type="button"
+                    class="btn-acc btn-acc--anular"
+                    @click="accionProduccion('voided', item)"
+                  >Void</button>
+                  <button v-if="editMode" type="button" class="btn-acc btn-acc--guardar" @click="guardarEdicion(item.reg)">Save</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="metasView.length" class="rp-metas">
+        <div class="rp-section-title">🎯 Monthly Targets Progress</div>
+        <div class="rp-days-card">
+          <div class="rp-days-label">Remaining Working Days</div>
+          <div class="rp-days-value">{{ diasRestantes }}</div>
+        </div>
+        <div class="rp-meta-grid">
+          <div v-for="meta in metasView" :key="meta.codigo" class="rp-meta-card" :style="meta.cardStyle">
+            <div class="rp-meta-top">
+              <div class="rp-meta-title">{{ meta.producto }}</div>
+              <div class="rp-meta-pct" :style="{ background: meta.badgeColor }">{{ fmtPct(meta.porcentaje) }}%</div>
+            </div>
+            <div class="rp-meta-line"><b>Produced:</b> {{ fmtNum(meta.producido) }}</div>
+            <div class="rp-meta-line"><b>Target:</b> {{ fmtNum(meta.objetivo) }}</div>
+            <div class="rp-meta-line"><b>Remaining:</b> {{ fmtNum(meta.faltante) }}</div>
+            <div class="rp-meta-line"><b>Required Daily:</b> {{ fmtNum(meta.diario) }}</div>
+            <div class="rp-meta-line"><b>Start Date:</b> {{ meta.fechaInicio || "-" }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="dialogFechas" class="dlg-backdrop" @click.self="dialogFechas = false">
+      <div class="dlg-card">
+        <div class="dlg-head">
+          <div class="dlg-title">Select Dates</div>
+          <div class="dlg-sub">Combine Friday, Saturday, or any set of production dates.</div>
+        </div>
+        <div class="dlg-body">
+          <label v-for="f in view.fechasDisponibles" :key="f" class="dlg-check">
+            <input type="checkbox" :value="f" v-model="fechasTmp" />
+            <span class="dlg-check-text">
+              <span class="dlg-check-date">{{ f }}</span>
+              <span class="dlg-check-label">{{ formatDateLong(f) }}</span>
+            </span>
+          </label>
+        </div>
+        <div class="dlg-actions">
+          <button type="button" class="btn btn-off" @click="dialogFechas = false">Cancel</button>
+          <button type="button" class="btn btn-off" @click="fechasTmp = []">Clear</button>
+          <button type="button" class="btn btn-on" @click="aplicarFechas">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" :class="{ show: toastShow }">{{ toastText }}</div>
+</div>
+
+<script>
+if (window.self !== window.top) document.body.classList.add('embedded');
+
+const { createApp } = Vue;
+
+/** Generic line IDs -> Display labels (demo) */
+const MACHINE_LABELS = {
+  "Overhead1": "Overhead Line 1",
+  "Overhead2": "Overhead Line 2",
+  "Overhead3": "Overhead Line 3",
+  "Shearing1": "Shearing Line 1",
+  "Shearing2": "Shearing Line 2",
+  "Press1": "Press Unit 1",
+  "Press2": "Press Unit 2",
+  "Press3": "Press Unit 3",
+  "Press4": "Press Unit 4",
+  "Stamping1": "Stamping Press 1",
+  "Stamping2": "Stamping Press 2",
+  "Stamping3": "Stamping Press 3",
+  "Stamping4": "Stamping Press 4",
+  "Drilling1": "CNC Drilling Center 1",
+  "Coating1": "Powder Coating Line",
+  "FastenerLine1": "Fastener Threading Line",
+  "WeldingLine1": "Structural Welding Line"
+};
+
+/** Generic demo products per machine */
+const PRODUCTS_BY_MACHINE = {
+  "Overhead1": [
+    { c: "PRD-101", n: "Standard Assembly A" },
+    { c: "PRD-102", n: "Standard Assembly B" },
+    { c: "PRD-103", n: "Standard Assembly C" }
+  ],
+  "Overhead2": [
+    { c: "PRD-110", n: "Formed Bracket 01" },
+    { c: "PRD-111", n: "Formed Bracket 02" },
+    { c: "PRD-112", n: "Formed Bracket 03" }
+  ],
+  "Overhead3": [
+    { c: "PRD-120", n: "Hanger Profile 1" },
+    { c: "PRD-121", n: "Hanger Profile 2" }
+  ],
+  "Shearing1": [
+    { c: "PRD-241", n: "Sheared Plate Type I" },
+    { c: "PRD-242", n: "Sheared Plate Type II" },
+    { c: "PRD-243", n: "Sheared Plate Type III" }
+  ],
+  "Shearing2": [
+    { c: "PRD-251", n: "Base Frame A" },
+    { c: "PRD-252", n: "Base Frame B" },
+    { c: "PRD-253", n: "Base Frame C" }
+  ],
+  "Press1": [
+    { c: "PRD-301", n: "Pressed Housing 101" },
+    { c: "PRD-302", n: "Pressed Housing 102" },
+    { c: "PRD-303", n: "Pressed Housing 103" }
+  ],
+  "Press2": [
+    { c: "PRD-320", n: "Formed Flange X" },
+    { c: "PRD-321", n: "Formed Flange Y" }
+  ],
+  "Press3": [
+    { c: "PRD-330", n: "Mounting Plate 1" },
+    { c: "PRD-331", n: "Mounting Plate 2" }
+  ],
+  "Press4": [
+    { c: "PRD-340", n: "Heavy Gusset 1" },
+    { c: "PRD-341", n: "Heavy Gusset 2" }
+  ],
+  "Stamping1": [
+    { c: "PRD-410", n: "Stamped Clip A" },
+    { c: "PRD-411", n: "Stamped Clip B" }
+  ],
+  "Stamping2": [
+    { c: "PRD-420", n: "Sheet Spacer 1" },
+    { c: "PRD-421", n: "Sheet Spacer 2" }
+  ],
+  "Stamping3": [
+    { c: "PRD-430", n: "Reinforced Washer 1" },
+    { c: "PRD-431", n: "Reinforced Washer 2" }
+  ],
+  "Stamping4": [
+    { c: "PRD-440", n: "Steel Clamp 1" },
+    { c: "PRD-441", n: "Steel Clamp 2" }
+  ],
+  "Drilling1": [
+    { c: "PRD-501", n: "Machined Flange A" },
+    { c: "PRD-502", n: "Machined Flange B" },
+    { c: "PRD-503", n: "Machined Flange C" }
+  ],
+  "Coating1": [
+    { c: "PRD-601", n: "Powder Coating Batch" }
+  ],
+  "FastenerLine1": [
+    { c: "PRD-610", n: "Threaded Fastener Kit 1" },
+    { c: "PRD-611", n: "Threaded Fastener Kit 2" }
+  ],
+  "WeldingLine1": [
+    { c: "PRD-620", n: "Welded Frame Demo 1" },
+    { c: "PRD-621", n: "Welded Frame Demo 2" }
+  ]
+};
+
+const MAQUINAS_DEMO = Object.keys(PRODUCTS_BY_MACHINE);
+
+/** Group section headers */
+const GROUP_TITLES = {
+  Shearing: "Shearing & Cutting Lines",
+  Presses: "Hydraulic & Progressive Press Lines",
+  Drilling: "CNC Drilling & Machining Centers",
+  Stamping: "Cold Stamping & Punching Presses",
+  Overhead: "Overhead Handling & Conveyor Lines",
+  Coating: "Powder Coating & Thermal Curing",
+  Fasteners: "Threading & Fastener Lines",
+  Welding: "Structural Welding & Assembly Lines",
+  Other: "Auxiliary Equipment & Lines"
+};
+
+createApp({
+  data() {
+    return {
+      isDarkMode: false,
+      zoom: 1,
+      view: {
+        fechaVista: "",
+        fechasMultiples: [],
+        fechasDisponibles: [],
+        produccion: [],
+        metas: [],
+        feriados: [],
+        productosDisponibles: []
+      },
+      localFechaVista: "",
+      localEstadoMap: {},
+      localFechasMultiples: [],
+      localCargadoMap: {},
+      dialogFechas: false,
+      fechasTmp: [],
+      editMode: false,
+      editBuffer: {},
+      toastShow: false,
+      toastText: ""
+    };
+  },
+  watch: {
+    "view.produccion": {
+      deep: true,
+      handler() {
+        this.syncEditBufferFromProduccion();
+      }
+    }
+  },
+  computed: {
+    ultFechaDisponible() {
+      const f = Array.isArray(this.view.fechasDisponibles)
+        ? this.view.fechasDisponibles.map(x => this.getISODate(x)).filter(Boolean).sort((a, b) => b.localeCompare(a))
+        : [];
+      return f.length ? f[0] : "";
+    },
+    selectedDates() {
+      const multi = [...new Set(
+        (Array.isArray(this.localFechasMultiples) ? this.localFechasMultiples : [])
+          .map(x => this.getISODate(x))
+          .filter(Boolean)
+      )].sort((a, b) => b.localeCompare(a));
+      if (multi.length) return multi;
+      const una = this.getISODate(this.localFechaVista);
+      return una ? [una] : [];
+    },
+    multipleMode() {
+      return this.selectedDates.length > 1;
+    },
+    fechaBase() {
+      return this.selectedDates.length ? this.selectedDates[0] : "";
+    },
+    fechaAnterior() {
+      if (this.multipleMode) return "";
+      const fechas = Array.isArray(this.view.fechasDisponibles) ? this.view.fechasDisponibles : [];
+      const idx = fechas.indexOf(this.fechaBase);
+      return idx >= 0 && idx < fechas.length - 1 ? fechas[idx + 1] : "";
+    },
+    fechaSiguiente() {
+      if (this.multipleMode) return "";
+      const fechas = Array.isArray(this.view.fechasDisponibles) ? this.view.fechasDisponibles : [];
+      const idx = fechas.indexOf(this.fechaBase);
+      return idx > 0 ? fechas[idx - 1] : "";
+    },
+    fechaCabecera() {
+      if (!this.selectedDates.length) return "";
+      return this.multipleMode ? this.selectedDates.join(" + ") : this.selectedDates[0];
+    },
+    fechaTitulo() {
+      if (!this.selectedDates.length) return "";
+      return this.selectedDates.map(f => this.formatDateLong(f)).join(" + ");
+    },
+    totalLabel() {
+      return this.multipleMode ? "Selection Total" : "Day Total";
+    },
+    datosValidos() {
+      return (Array.isArray(this.view.produccion) ? this.view.produccion : []).filter(r => {
+        return this.safeNum(r && r.Cantidad) > 0 && this.getISODate(r && (r.FechaISO || r.Fecha));
+      });
+    },
+    registrosSeleccionados() {
+      const setFechas = new Set(this.selectedDates);
+      return this.datosValidos.filter(r => setFechas.has(this.getISODate(r.FechaISO || r.Fecha)));
+    },
+    registrosMes() {
+      const ym = this.fechaBase ? this.fechaBase.slice(0, 7) : "";
+      if (!ym) return [];
+      return this.datosValidos.filter(r => this.getISODate(r.FechaISO || r.Fecha).slice(0, 7) === ym);
+    },
+    gruposView() {
+      const grupoProdMes = {};
+      const diasProducto = {};
+
+      for (const r of this.registrosMes) {
+        const grupo = this.getGrupo(r.Maquina);
+        const codigo = this.getCodigo(r);
+        const maq = this.safeStr(r.Maquina);
+        if (!codigo) continue;
+        const mesKey = `${grupo}||${codigo}||${maq}`;
+        if (!grupoProdMes[mesKey]) grupoProdMes[mesKey] = { cant: 0, min: 0 };
+        grupoProdMes[mesKey].cant += this.safeNum(r.Cantidad);
+        grupoProdMes[mesKey].min += this.safeNum(r.Minutos);
+        const dia = this.getISODate(r.FechaISO || r.Fecha);
+        if (!diasProducto[mesKey]) diasProducto[mesKey] = new Set();
+        diasProducto[mesKey].add(dia);
+      }
+
+      const orden = [
+        "Shearing", "Presses", "Drilling", "Stamping", "Overhead",
+        "Coating", "Fasteners", "Welding", "Other"
+      ];
+      const out = [];
+
+      for (const grupo of orden) {
+        const rows = this.registrosSeleccionados
+          .filter(r => this.getGrupo(r.Maquina) === grupo)
+          .sort((a, b) => {
+            const fa = this.getISODate(a.FechaISO || a.Fecha);
+            const fb = this.getISODate(b.FechaISO || b.Fecha);
+            if (fa !== fb) return fa.localeCompare(fb);
+            const na = this.safeStr(a.NombreProducto);
+            const nb = this.safeStr(b.NombreProducto);
+            const cmp = na.localeCompare(nb, "en", { sensitivity: "base" });
+            if (cmp !== 0) return cmp;
+            return this.safeStr(a.Maquina).localeCompare(this.safeStr(b.Maquina), "en", { sensitivity: "base" });
+          });
+
+        if (!rows.length) continue;
+
+        const productos = rows.map(r => {
+          const codigo = this.getCodigo(r);
+          const maq = this.safeStr(r.Maquina);
+          const mesKey = `${grupo}||${codigo}||${maq}`;
+          const diasHab = Math.max(((diasProducto[mesKey] && diasProducto[mesKey].size) || 1), 1);
+          const totalDia = this.safeNum(r.Cantidad);
+          const producto = this.safeStr(r.NombreProducto) || codigo;
+          const rk = `${this.safeStr(r.ID)}|${maq}|${this.getISODate(r.FechaISO || r.Fecha)}`;
+          const reg = {
+            _key: rk,
+            fecha: this.getISODate(r.FechaISO || r.Fecha),
+            maquina: maq,
+            cantidad: totalDia,
+            minutos: this.safeNum(r.Minutos),
+            raw: r
+          };
+          const ultimaCarga = this.safeStr(r.FechaCargaProduccion) || "";
+          const cargado = this.getItemLoadedState(codigo, [reg]);
+          return {
+            grupo,
+            codigo,
+            producto,
+            totalDia,
+            promCantMes: Number(((grupoProdMes[mesKey] ? grupoProdMes[mesKey].cant : 0) / diasHab).toFixed(1)),
+            cargado,
+            ultimaCarga,
+            registros: [reg],
+            reg,
+            _rowKey: rk
+          };
+        });
+
+        const totalGrupoDia = productos.reduce((s, p) => s + this.safeNum(p.totalDia), 0);
+        const mesKeys = [...new Set(rows.map(r => {
+          const c = this.getCodigo(r);
+          const m = this.safeStr(r.Maquina);
+          return `${grupo}||${c}||${m}`;
+        }))];
+
+        out.push({
+          grupo,
+          tituloGrupo: GROUP_TITLES[grupo] || `${grupo} Lines`,
+          totalDia: totalGrupoDia,
+          totalMes: mesKeys.reduce((s, k) => s + this.safeNum(grupoProdMes[k] && grupoProdMes[k].cant), 0),
+          totalMinMes: mesKeys.reduce((s, k) => s + this.safeNum(grupoProdMes[k] && grupoProdMes[k].min), 0),
+          cargados: productos.filter(x => x.cargado).length,
+          pendientes: productos.filter(x => !x.cargado).length,
+          productos
+        });
+      }
+
+      return out;
+    },
+    resumen() {
+      let totalProductos = 0;
+      let totalCargados = 0;
+      let totalPendientes = 0;
+      let totalAnulados = 0;
+      let ultimaCargaGlobal = "";
+      for (const g of this.gruposView) {
+        for (const p of g.productos) {
+          totalProductos++;
+          const estado = this.estadoItem(p);
+          if (estado === "logged") totalCargados++;
+          else if (estado === "voided") totalAnulados++;
+          else totalPendientes++;
+          if (p.ultimaCarga && p.ultimaCarga > ultimaCargaGlobal) ultimaCargaGlobal = p.ultimaCarga;
+        }
+      }
+      return { totalProductos, totalCargados, totalPendientes, totalAnulados, ultimaCargaGlobal };
+    },
+    diasRestantes() {
+      const hoy = this.todayISO();
+      if (!hoy) return 0;
+      const anio = Number(hoy.slice(0, 4));
+      const mes = Number(hoy.slice(5, 7));
+      const dia = Number(hoy.slice(8, 10));
+      const ultimoDiaMes = new Date(anio, mes, 0).getDate();
+      const feriadosSet = new Set(
+        (Array.isArray(this.view.feriados) ? this.view.feriados : [])
+          .map(x => this.getISODate(x && x.fecha))
+          .filter(Boolean)
+      );
+      let dias = 0;
+      for (let d = dia; d <= ultimoDiaMes; d++) {
+        const iso = `${anio}-${String(mes).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const wd = new Date(`${iso}T12:00:00`).getDay();
+        if (wd >= 1 && wd <= 5 && !feriadosSet.has(iso)) dias++;
+      }
+      return dias;
+    },
+    metasView() {
+      const metas = Array.isArray(this.view.metas) ? this.view.metas : [];
+      const datos = this.datosValidos;
+      return metas
+        .filter(m => this.safeStr(m && m.codigo))
+        .map(meta => {
+          const codigo = this.safeStr(meta.codigo).toUpperCase();
+          let fechaInicio = this.getISODate(meta.fechaInicio);
+          let fechaFin = this.getISODate(meta.fechaFin);
+          if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
+            const tmp = fechaInicio;
+            fechaInicio = fechaFin;
+            fechaFin = tmp;
+          }
+          const producido = datos
+            .filter(p => {
+              const cp = this.safeStr(p.productCode || this.getCodigo(p)).toUpperCase();
+              const fp = this.getISODate(p.FechaISO || p.Fecha);
+              if (cp !== codigo) return false;
+              if (fechaInicio && fp < fechaInicio) return false;
+              if (fechaFin && fp > fechaFin) return false;
+              return true;
+            })
+            .reduce((s, p) => s + this.safeNum(p.Cantidad), 0);
+          const objetivo = this.safeNum(meta.objetivo);
+          const faltante = Math.max(objetivo - producido, 0);
+          const diario = this.diasRestantes ? Number((faltante / this.diasRestantes).toFixed(2)) : 0;
+          const porcentaje = objetivo > 0 ? Number(((producido / objetivo) * 100).toFixed(1)) : 0;
+          return {
+            codigo,
+            producto: this.safeStr(meta.producto) || codigo,
+            producido,
+            objetivo,
+            faltante,
+            diario,
+            porcentaje,
+            fechaInicio: fechaInicio || "",
+            badgeColor: this.getBadgeColor(porcentaje),
+            cardStyle: this.getCardStyle(porcentaje)
+          };
+        })
+        .sort((a, b) => {
+          const isOverhead = codigo => {
+            return this.view.produccion.some(r =>
+              this.safeStr(r.productCode).toUpperCase() === codigo &&
+              this.safeStr(r.Maquina).startsWith("Overhead")
+            );
+          };
+          const aOverhead = isOverhead(a.codigo);
+          const bOverhead = isOverhead(b.codigo);
+          if (aOverhead && !bOverhead) return -1;
+          if (!aOverhead && bOverhead) return 1;
+          return a.producto.localeCompare(b.producto, "en", { sensitivity: "base" });
+        });
+    }
+  },
+  methods: {
+    etiquetaMaquina(id) {
+      const k = this.safeStr(id);
+      return MACHINE_LABELS[k] || k;
+    },
+    toggleDarkMode() {
+      this.isDarkMode = !this.isDarkMode;
+      localStorage.setItem("rp_dark", this.isDarkMode ? "true" : "false");
+      document.documentElement.classList.toggle("dark-theme", this.isDarkMode);
+      document.body.classList.toggle("dark-theme", this.isDarkMode);
+    },
+    zoomIn() {
+      this.zoom = Math.min(1.5, Math.round((this.zoom + 0.1) * 100) / 100);
+      document.body.style.zoom = String(this.zoom);
+    },
+    zoomOut() {
+      this.zoom = Math.max(0.7, Math.round((this.zoom - 0.1) * 100) / 100);
+      document.body.style.zoom = String(this.zoom);
+    },
+    syncEditBufferFromProduccion() {
+      const rows = Array.isArray(this.view.produccion) ? this.view.produccion : [];
+      const next = { ...this.editBuffer };
+      rows.forEach((r) => {
+        const rk = `${this.safeStr(r.ID)}|${this.safeStr(r.Maquina)}|${this.getISODate(r.FechaISO || r.Fecha)}`;
+        if (!next[rk]) {
+          next[rk] = { producto: this.getCodigo(r), cantidad: this.safeNum(r.Cantidad) };
+        }
+      });
+      this.editBuffer = next;
+    },
+    productosFiltradosMaquina(maquina, codigoActual) {
+      const list = (this.view.productosDisponibles || []).filter(x => this.safeStr(x.maquina) === this.safeStr(maquina));
+      const c = this.safeStr(codigoActual).toUpperCase();
+      if (c && !list.some(p => this.safeStr(p.codigo).toUpperCase() === c)) {
+        return [...list, { codigo: c, nombre: c, maquina: this.safeStr(maquina) }];
+      }
+      return list;
+    },
+    send(msg) {
+      this.toastText = msg.topic + (msg.payload && msg.payload.length ? " (" + msg.payload.length + " ids)" : "");
+      if (msg.payload && typeof msg.payload === "object" && !Array.isArray(msg.payload) && msg.topic === "editProduction") {
+        this.toastText = "editProduction: " + JSON.stringify(msg.payload);
+      }
+      this.toastShow = true;
+      clearTimeout(this._toastT);
+      this._toastT = setTimeout(() => { this.toastShow = false; }, 2800);
+      console.log("[demo send]", msg);
+    },
+    guardarEdicion(reg) {
+      const key = reg._key;
+      const edit = this.editBuffer[key];
+      if (!edit) return;
+      const payload = { id: this.safeStr(reg.raw?.ID), changes: {} };
+      if (edit.cantidad !== this.safeNum(reg.raw?.Cantidad)) payload.changes.quantity = Number(edit.cantidad);
+      const codActual = this.getCodigo(reg.raw);
+      if (edit.producto !== codActual) payload.changes.product = edit.producto;
+      if (!Object.keys(payload.changes).length) return;
+      this.send({ topic: "editProduction", payload });
+      if (reg.raw) {
+        if (payload.changes.quantity !== undefined) {
+          reg.raw.Cantidad = payload.changes.quantity;
+          reg.cantidad = payload.changes.quantity;
+        }
+        if (payload.changes.product) {
+          reg.raw.productCode = payload.changes.product;
+          const p = (this.view.productosDisponibles || []).find(
+            x => this.safeStr(x.codigo).toUpperCase() === this.safeStr(payload.changes.product).toUpperCase()
+          );
+          if (p) reg.raw.NombreProducto = p.nombre;
+        }
+      }
+    },
+    validarCantidad(key) {
+      const v = Number(this.editBuffer[key]?.cantidad);
+      if (!Number.isFinite(v) || v < 0) this.editBuffer[key].cantidad = 0;
+    },
+    estadoClase(item) {
+      const e = this.estadoItem(item);
+      if (e === "logged") return "ok";
+      if (e === "voided") return "anulado";
+      if (e === "pending") return "pendiente";
+      return "";
+    },
+    estadoItem(item) {
+      if (!item || !Array.isArray(item.registros) || !item.registros.length) return "pending";
+      const codigo = this.safeStr(item.codigo).toUpperCase();
+      const r0 = item.registros[0];
+      const fecha = this.getISODate(r0.fecha);
+      const maq = this.safeStr(r0.maquina);
+      const key = this.getLoadedKey(fecha, codigo, maq);
+      const estadoLocal = this.localEstadoMap[key];
+      if (estadoLocal === "revert") return "pending";
+      if (estadoLocal === "logged") return "logged";
+      if (estadoLocal === "voided") return "voided";
+      const r = item.registros[0]?.raw || {};
+      const cargado = Number(r.Cargado) === 1;
+      const valido = Number(r.Valido) === 1;
+      if (!valido) return "voided";
+      if (cargado) return "logged";
+      return "pending";
+    },
+    safeStr(v) {
+      return String(v == null ? "" : v).trim();
+    },
+    safeNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    },
+    getISODate(v) {
+      const s = this.safeStr(v);
+      const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : "";
+    },
+    getCodigo(r) {
+      const pc = this.safeStr(r && r.productCode);
+      if (pc) return pc.toUpperCase();
+      const id = this.safeStr(r && r.ID);
+      if (!id) return "";
+      if (/^PRD-\d+$/i.test(id)) return id.toUpperCase();
+      if (/^\d+[A-Z]*$/i.test(id)) return id.toUpperCase();
+      const m = id.match(/PRD-\d+/i);
+      if (m && m[0]) return this.safeStr(m[0]).toUpperCase();
+      return id.toUpperCase();
+    },
+    getGrupo(maquina) {
+      const maquinasMap = {
+        "Overhead1": "Overhead",
+        "Overhead2": "Overhead",
+        "Overhead3": "Overhead",
+        "Shearing1": "Shearing",
+        "Shearing2": "Shearing",
+        "Press1": "Presses",
+        "Press2": "Presses",
+        "Press3": "Presses",
+        "Press4": "Presses",
+        "Stamping1": "Stamping",
+        "Stamping2": "Stamping",
+        "Stamping3": "Stamping",
+        "Stamping4": "Stamping",
+        "Drilling1": "Drilling",
+        "Coating1": "Coating",
+        "FastenerLine1": "Fasteners",
+        "WeldingLine1": "Welding"
+      };
+      return maquinasMap[this.safeStr(maquina)] || "Other";
+    },
+    fmtNum(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "0";
+      return Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    },
+    fmtPct(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n.toFixed(1) : "0.0";
+    },
+    todayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    },
+    formatDateLong(fechaStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) return fechaStr;
+      const [a, m, d] = fechaStr.split("-");
+      return new Date(+a, +m - 1, +d).toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      });
+    },
+    getBadgeColor(p) {
+      const x = this.safeNum(p);
+      if (x >= 100) return "#388e3c";
+      if (x >= 70) return "#689f38";
+      if (x >= 50) return "#fb8c00";
+      return "#e53935";
+    },
+    getCardStyle(p) {
+      const x = this.safeNum(p);
+      const borderColor = x >= 100 ? "#388e3c" : x >= 85 ? "#689f38" : x >= 70 ? "#fbc02d" : x >= 50 ? "#fb8c00" : "#e53935";
+      if (this.isDarkMode) {
+        return `border-left:6px solid ${borderColor};`;
+      }
+      const bgColor = x >= 100 ? "#e8f5e9" : x >= 85 ? "#f1f8e9" : x >= 70 ? "#fff8e1" : x >= 50 ? "#fff3e0" : "#ffebee";
+      return `background:${bgColor};border-left:6px solid ${borderColor};`;
+    },
+    getLoadedKey(fecha, codigo, maquina) {
+      return `${this.getISODate(fecha)}||${this.safeStr(codigo).toUpperCase()}||${this.safeStr(maquina)}`;
+    },
+    getDateLoadedState(registros, codigo, fecha, maquina) {
+      const key = this.getLoadedKey(fecha, codigo, maquina);
+      if (Object.prototype.hasOwnProperty.call(this.localCargadoMap, key)) {
+        return !!this.localCargadoMap[key];
+      }
+      const regs = (Array.isArray(registros) ? registros : []).filter(r =>
+        this.getISODate(r.fecha) === this.getISODate(fecha) &&
+        this.safeStr(r.maquina) === this.safeStr(maquina)
+      );
+      if (!regs.length) return false;
+      return regs.every(r => this.safeNum(r?.raw?.Cargado) === 1);
+    },
+    getItemLoadedState(codigo, registros) {
+      const list = Array.isArray(registros) ? registros : [];
+      if (!list.length) return false;
+      const maq = this.safeStr(list[0].maquina);
+      const fechas = [...new Set(list.map(r => this.getISODate(r.fecha)).filter(Boolean))];
+      if (!fechas.length || !maq) return false;
+      return fechas.every(f => this.getDateLoadedState(list, codigo, f, maq));
+    },
+    irFecha(fecha) {
+      const f = this.getISODate(fecha);
+      if (!f) return;
+      this.localFechaVista = f;
+      this.localFechasMultiples = [];
+    },
+    irHoy() {
+      if (!this.ultFechaDisponible) return;
+      this.localFechaVista = this.ultFechaDisponible;
+      this.localFechasMultiples = [];
+    },
+    abrirDialog() {
+      this.fechasTmp = this.selectedDates.slice();
+      this.dialogFechas = true;
+    },
+    aplicarFechas() {
+      const fechas = [...new Set(
+        (Array.isArray(this.fechasTmp) ? this.fechasTmp : [])
+          .map(x => this.getISODate(x))
+          .filter(Boolean)
+      )].sort((a, b) => b.localeCompare(a));
+      this.localFechasMultiples = fechas;
+      if (!fechas.length && this.ultFechaDisponible) {
+        this.localFechaVista = this.ultFechaDisponible;
+      } else if (fechas.length) {
+        this.localFechaVista = fechas[0];
+      }
+      this.dialogFechas = false;
+    },
+    limpiarMultiples() {
+      this.localFechasMultiples = [];
+      if (!this.localFechaVista && this.ultFechaDisponible) {
+        this.localFechaVista = this.ultFechaDisponible;
+      }
+    },
+    accionProduccion(topic, item) {
+      if (!item || !Array.isArray(item.registros) || !item.registros.length) return;
+      const ids = item.registros.map(r => this.safeStr(r?.raw?.ID)).filter(Boolean);
+      if (!ids.length) return;
+      const codigo = this.safeStr(item.codigo).toUpperCase();
+      const estadoLocal = topic === "revert" ? "revert" : topic;
+      for (const reg of item.registros) {
+        const fecha = this.getISODate(reg?.fecha);
+        const maq = this.safeStr(reg?.maquina);
+        const key = this.getLoadedKey(fecha, codigo, maq);
+        this.localEstadoMap = { ...this.localEstadoMap, [key]: estadoLocal };
+      }
+      this.send({ topic, payload: ids });
+    },
+    regenerarDatos() {
+      this.localEstadoMap = {};
+      this.localCargadoMap = {};
+      this.editBuffer = {};
+      this.editMode = false;
+      this.dialogFechas = false;
+      this.cargarPayloadDemo();
+    },
+    cargarPayloadDemo() {
+      const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+      const pick = arr => arr[rnd(0, arr.length - 1)];
+      const pickProd = maq => {
+        const lista = PRODUCTS_BY_MACHINE[maq] || [];
+        return lista.length ? pick(lista) : { c: "PRD-000", n: "Generic Part" };
+      };
+
+      const fechas = [];
+      const pad2 = n => String(n).padStart(2, "0");
+      for (let i = 0; i < 20; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        if (d.getDay() === 0 || d.getDay() === 6) continue;
+        fechas.push(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`);
+        if (fechas.length >= 8) break;
+      }
+      fechas.sort((a, b) => b.localeCompare(a));
+
+      const codigosUsados = [];
+      const produccion = [];
+      let idSeq = 1;
+
+      fechas.forEach(fechaISO => {
+        const numRegs = rnd(5, 16);
+        for (let k = 0; k < numRegs; k++) {
+          const maq = pick(MAQUINAS_DEMO);
+          const prod = pickProd(maq);
+          const prodCode = prod.c;
+          if (!codigosUsados.includes(prodCode)) codigosUsados.push(prodCode);
+
+          const cant = rnd(12, 420);
+          const cargado = Math.random() > 0.52;
+          const valido = Math.random() > 0.07;
+          produccion.push({
+            ID: `ID-${idSeq++}`,
+            FechaISO: fechaISO,
+            Fecha: fechaISO,
+            Maquina: maq,
+            productCode: prodCode,
+            NombreProducto: prod.n,
+            Cantidad: cant,
+            Minutos: rnd(25, 220),
+            Cargado: cargado ? 1 : 0,
+            Valido: valido ? 1 : 0,
+            FechaCargaProduccion: cargado ? `${fechaISO}T${pad2(rnd(10, 18))}:00:00` : ""
+          });
+        }
+      });
+
+      const productosDisponibles = [];
+      MAQUINAS_DEMO.forEach(maq => {
+        (PRODUCTS_BY_MACHINE[maq] || []).forEach(p => {
+          productosDisponibles.push({ codigo: p.c, nombre: p.n, maquina: maq });
+        });
+      });
+
+      const ym = fechas[0] ? fechas[0].slice(0, 7) : "";
+      const metas = codigosUsados.slice(0, Math.min(8, codigosUsados.length)).map((c, i) => {
+        const row = produccion.find(r => this.getCodigo(r) === c);
+        const nombre = row ? this.safeStr(row.NombreProducto) : c;
+        return {
+          codigo: c,
+          producto: nombre,
+          objetivo: rnd(3500, 12000),
+          fechaInicio: ym ? `${ym}-01` : "",
+          fechaFin: ym ? `${ym}-28` : ""
+        };
+      });
+
+      const feriados = [];
+      if (fechas.length > 3) feriados.push({ fecha: fechas[fechas.length - 1] });
+
+      this.view = {
+        fechaVista: fechas[0] || "",
+        fechasMultiples: [],
+        fechasDisponibles: fechas,
+        produccion,
+        metas,
+        feriados,
+        productosDisponibles
+      };
+
+      this.localFechaVista = "";
+      this.localFechasMultiples = [];
+      this.localEstadoMap = {};
+      this.localCargadoMap = {};
+      this.editBuffer = {};
+      this.dialogFechas = false;
+      this.fechasTmp = [];
+
+      const ult = fechas.length ? fechas[0] : "";
+      this.localFechaVista = ult || "";
+      this.syncEditBufferFromProduccion();
+    }
+  },
+  mounted() {
+    this.isDarkMode = localStorage.getItem("rp_dark") === "true";
+    if (this.isDarkMode) {
+      document.documentElement.classList.add("dark-theme");
+      document.body.classList.add("dark-theme");
+    }
+    document.body.style.zoom = String(this.zoom);
+    this.cargarPayloadDemo();
+  }
+}).mount("#app");
+</script>
+</body>
+</html>
